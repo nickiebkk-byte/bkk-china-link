@@ -1864,7 +1864,7 @@ function renderAccount(){
     '<div class="buttons">'+
     (r.status!=='approved'?'<button class="primary" data-access="approved" data-user="'+esc(r.user_id)+'">'+t('อนุมัติ (Approve)','批准','Approve')+'</button>':'')+
     (r.status!=='rejected'?'<button data-access="rejected" data-user="'+esc(r.user_id)+'">'+t('ระงับ / ไม่อนุมัติ','停用 / 拒绝','Suspend / decline')+'</button>':'')+
-    (r.profile_only?'':'<button data-upload-perm data-user="'+esc(r.user_id)+'" data-allow="'+(r.can_upload?'0':'1')+'" class="'+(r.can_upload?'primary':'')+'">'+t('สิทธิ์อัปโหลดไฟล์: '+(r.can_upload?'เปิด (กดเพื่อปิด)':'ปิด (กดเพื่อเปิด)'),'上传文件权限：'+(r.can_upload?'已开启（点击关闭）':'已关闭（点击开启）'),'File upload: '+(r.can_upload?'ON (tap to turn off)':'OFF (tap to turn on)'))+'</button>')+
+    (true?'':'<button data-upload-perm data-user="'+esc(r.user_id)+'" data-allow="'+(r.can_upload?'0':'1')+'" class="'+(r.can_upload?'primary':'')+'">'+t('สิทธิ์อัปโหลดไฟล์: '+(r.can_upload?'เปิด (กดเพื่อปิด)':'ปิด (กดเพื่อเปิด)'),'上传文件权限：'+(r.can_upload?'已开启（点击关闭）':'已关闭（点击开启）'),'File upload: '+(r.can_upload?'ON (tap to turn off)':'OFF (tap to turn on)'))+'</button>')+
     '<button data-reset data-user="'+esc(r.user_id)+'">'+t('ตั้งรหัสผ่านใหม่','重设密码','Reset password')+'</button>'+
     '<button data-delete-user="'+esc(r.user_id)+'">'+t('ลบบัญชี','删除账户','Delete account')+'</button></div></details>').join(''):'<p>'+t('ยังไม่มีคำขอสมัคร','暂无注册申请','No registrations yet.')+'</p>'):''
  };

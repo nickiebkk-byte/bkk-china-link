@@ -53,7 +53,7 @@ async function uploadUsers(db){
 }
 async function canUpload(db,userId,owner,member){
  if(member?.status!=='approved')return false;
- return owner===true||(await uploadUsers(db)).includes(userId);
+ return true; // every approved HomePro and Vendor may upload (decided: no per-user grant)
 }
 async function setUploadUser(db,targetId,allow){
  const list=(await uploadUsers(db)).filter(x=>x!==targetId);

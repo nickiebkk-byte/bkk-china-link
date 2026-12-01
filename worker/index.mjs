@@ -103,7 +103,7 @@ export default {
      const myAv=await db.prepare('SELECT avatar FROM chat_avatars WHERE user_id=?').bind(userId).first();
      const upUsers=await uploadUsers(db);
      const reqs=Array.isArray(requests)?requests.map(r=>({...r,can_upload:upUsers.includes(r.user_id)})):requests;
-     return json({member:shownMember?{...shownMember,avatar:chatAvatarOf(userId,myAv?.avatar),can_upload:member?.status==='approved'&&(owner||upUsers.includes(userId))}:shownMember,owner,companies,requests:reqs,scope:await hash(userId),guest:identity.guest===true});
+     return json({member:shownMember?{...shownMember,avatar:chatAvatarOf(userId,myAv?.avatar),can_upload:member?.status==='approved'}:shownMember,owner,companies,requests:reqs,scope:await hash(userId),guest:identity.guest===true});
     }
     if(url.pathname==='/sample.jpg'){
      if(!owner||member?.status!=='approved')return json({error:'forbidden'},403);

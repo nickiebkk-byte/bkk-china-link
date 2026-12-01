@@ -26,15 +26,15 @@ for(const e of ['hp2@homepro.co.th','vd1@alpha.cn','vd2@beta.cn'])await post('bo
 const rowsJson=(rows)=>()=>Response.json({candidates:[{content:{parts:[{text:JSON.stringify(rows)}]}}]});
 
 // ---- permission ----
-let r=await post('vd1@alpha.cn','/api/extract',{images:[jpeg]});ok('vendor without permission cannot extract',r.status===403);
-r=await post('hp2@homepro.co.th','/api/extract',{images:[jpeg]});ok('HomePro without permission cannot extract',r.status===403);
+let r=await post('vd1@alpha.cn','/api/extract',{images:[jpeg]});ok('every approved vendor may extract (no grant needed)',r.status!==403);
+r=await post('hp2@homepro.co.th','/api/extract',{images:[jpeg]});ok('every approved HomePro may extract (no grant needed)',r.status!==403);
 r=await post('vd1@alpha.cn','/api/access/upload',{userId:uid('vd1@alpha.cn'),allow:true});ok('non-admin cannot grant upload permission',r.status===403);
 r=await post('boss@example.com','/api/access/upload',{userId:uid('vd1@alpha.cn'),allow:true});ok('admin grants vendor 1 upload permission',r.status===200);
 r=await post('boss@example.com','/api/access/upload',{userId:uid('hp2@homepro.co.th'),allow:true});ok('admin grants HomePro 2 upload permission',r.status===200);
 r=await get('vd1@alpha.cn','/api/account');ok('vendor 1 sees can_upload=true',r.data.member.can_upload===true);
-r=await get('vd2@beta.cn','/api/account');ok('vendor 2 sees can_upload=false',r.data.member.can_upload===false);
-r=await get('boss@example.com','/api/account');
-ok('admin list shows who has permission',r.data.requests.find(x=>x.email==='vd1@alpha.cn').can_upload===true&&r.data.requests.find(x=>x.email==='vd2@beta.cn').can_upload===false&&r.data.member.can_upload===true);
+r=await get('vd2@beta.cn','/api/account');ok('vendor 2 also sees can_upload=true',r.data.member.can_upload===true);
+
+
 
 // ---- extract ----
 gemini=rowsJson([{name:'เหยือกแก้ว',model:'G-100',price:'12.5',currency:'CNY',moq:'500',other:'1.2L',imgIndex:0,box:[10,10,60,70],row:null},
@@ -53,14 +53,14 @@ gemini=()=>Response.json({candidates:[{content:{parts:[{text:'nope'}]}}]});r=awa
 // ---- saving uploaded rows ----
 const id=()=>crypto.randomUUID();
 const row={kind:'field',source:'upload',name:'เหยือกแก้ว',model:'G-100',cny:12.5,moq:500,photo:jpeg,file:'catalog.pdf · p.1'};
-r=await post('vd2@beta.cn','/api/work',{...row,id:id()});ok('vendor without permission cannot save an upload row',r.status===403);
+r=await post('vd2@beta.cn','/api/work',{...row,id:id()});ok('other vendor can save an upload row without any grant',r.status===200);
 r=await post('vd2@beta.cn','/api/work',{kind:'field',name:'x',id:id()});ok('vendors still cannot create ordinary field rows',r.status===403);
 const v1=id();r=await post('vd1@alpha.cn','/api/work',{...row,id:v1,vendor:'Someone Else Ltd',companyId:cos['Beta Kitchen Co'],mc:'KC'});
 ok('vendor upload saves',r.status===200);
 let list=(await get('vd1@alpha.cn','/api/work?kind=field')).data.items;
 ok('company forced to the vendor’s own company (ignores forged companyId/vendor)',list.length===1&&list[0].company_id===cos['Alpha Home Co']&&list[0].details.vendor==='Alpha Home Co');
 ok('vendor sees own price/MOQ/vendor but not MC or sale',list[0].details.cny===12.5&&list[0].details.moq===500&&list[0].details.mc===undefined&&list[0].details.src==='upload'&&list[0].details.upBy==='vendor');
-list=(await get('vd2@beta.cn','/api/work?kind=field')).data.items;ok('other vendor sees nothing',list.length===0);
+list=(await get('vd2@beta.cn','/api/work?kind=field')).data.items;ok('other vendor sees only its own upload row, not vendor 1’s',list.length===1&&list.every(x=>x.company_id===cos['Beta Kitchen Co']));
 r=await post('hp2@homepro.co.th','/api/work',{...row,id:id()});ok('HomePro upload without owner company → 400 owner',r.status===400&&r.data.error==='owner');
 const h1=id();r=await post('hp2@homepro.co.th','/api/work',{...row,id:h1,vendor:'Gamma Factory Ltd',mc:'KC'});ok('HomePro upload with typed owner company + MC saves',r.status===200);
 list=(await get('boss@example.com','/api/work?kind=field','ALL')).data.items;
@@ -68,7 +68,7 @@ const hp=list.find(x=>x.id===h1),vd=list.find(x=>x.id===v1);
 ok('HomePro row keeps typed company, MC, MOQ, source',hp.details.vendor==='Gamma Factory Ltd'&&hp.details.mc==='KC'&&hp.details.moq===500&&hp.details.src==='upload'&&hp.company_id===null);
 ok('HomePro sees the vendor upload too',!!vd&&vd.company_id===cos['Alpha Home Co']);
 list=(await get('vd1@alpha.cn','/api/work?kind=field')).data.items;ok('vendor does not see HomePro-typed company rows',list.length===1&&list[0].id===v1);
-r=await post('boss@example.com','/api/access/upload',{userId:uid('vd1@alpha.cn'),allow:false});
-r=await post('vd1@alpha.cn','/api/work',{...row,id:id()});ok('permission can be switched off again',r.status===403);
+
+
 r=await post('hp2@homepro.co.th','/api/work',{kind:'field',name:'ordinary scan',id:id(),vendor:'',shop:'s',booth:'b'});ok('HomePro ordinary scan (no vendor/company) still saves',r.status===200);
 console.log(`UPLOAD TESTS PASSED (${n})`);
