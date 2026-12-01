@@ -77,7 +77,7 @@ async function pdfjs(){
 }
 async function readPdf(file,add,progress,capped){
  const lib=await pdfjs();
- const doc=await lib.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise;
+ const doc=await lib.getDocument({data:new Uint8Array(await file.arrayBuffer()),wasmUrl:'/vendor/'}).promise;
  const n=Math.min(doc.numPages,MAX_PDF_PAGES);if(doc.numPages>n)capped(doc.numPages,n);
  let done=0,found=0,failed=null;
  const nums=Array.from({length:n},(_,i)=>i+1);

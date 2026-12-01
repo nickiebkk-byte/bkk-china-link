@@ -7,6 +7,7 @@ const artwork=Object.fromEntries(await Promise.all(JSON.parse(index).map(async i
 const icons=Object.fromEntries(await Promise.all((await readdir('web/icons')).filter(f=>f.endsWith('.png')).map(async f=>[f,(await readFile('web/icons/'+f)).toString('base64')])));
 const loginAssets=Object.fromEntries(await Promise.all((await readdir('web/login-assets')).filter(f=>f.endsWith('.webp')).map(async f=>[f,(await readFile('web/login-assets/'+f)).toString('base64')])));
 const vendorLibs=Object.fromEntries(await Promise.all((await readdir('web/vendor')).filter(f=>/\.m?js$/.test(f)).map(async f=>[f,(await readFile('web/vendor/'+f)).toString()])));
+const vendorWasm=Object.fromEntries(await Promise.all((await readdir('web/vendor')).filter(f=>f.endsWith('.wasm')).map(async f=>[f,(await readFile('web/vendor/'+f)).toString('base64')])));
 await mkdir('dist/server',{recursive:true});
 await writeFile('dist/server/index.js',worker.toString()
  .replace('/*__AUTH__*/',()=>auth.toString())
@@ -25,6 +26,7 @@ await writeFile('dist/server/index.js',worker.toString()
  .replace('/*__TRIPS_API__*/',()=>trips.toString()+'\n'+notify.toString())
  .replace('__HTML_ASSET__',()=>JSON.stringify(html.toString()))
  .replace('__VENDOR_ASSETS__',()=>JSON.stringify(vendorLibs))
+ .replace('__VENDOR_WASM__',()=>JSON.stringify(vendorWasm))
  .replace('__ARTWORK_ASSETS__',()=>JSON.stringify(artwork))
  .replace('__ICON_ASSETS__',()=>JSON.stringify(icons))
  .replace('__LOGIN_ASSETS__',()=>JSON.stringify(loginAssets))

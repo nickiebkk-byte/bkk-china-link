@@ -15,6 +15,7 @@ const chatJs = __CHAT_JS_ASSET__;
 const uploadJs = __UPLOAD_JS_ASSET__;
 const artwork = __ARTWORK_ASSETS__;
 const vendorLibs = __VENDOR_ASSETS__;
+const vendorWasm = __VENDOR_WASM__;
 const sample = __SAMPLE_ASSET__;
 const icons = __ICON_ASSETS__;
 const loginAssets = __LOGIN_ASSETS__;
@@ -33,6 +34,8 @@ export default {
   if(url.pathname==='/'&&request.method==='GET')return new Response(html,{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-cache'}});
   if(url.pathname==='/upload.js'&&request.method==='GET')return new Response(uploadJs,{headers:{'Content-Type':'application/javascript; charset=utf-8','Cache-Control':'no-cache'}});
   if(url.pathname==='/chat.js'&&request.method==='GET')return new Response(chatJs,{headers:{'Content-Type':'application/javascript; charset=utf-8','Cache-Control':'no-cache'}});
+  const vendorWasmName=/^\/vendor\/([a-z0-9_]+\.wasm)$/.exec(url.pathname)?.[1];
+  if(request.method==='GET'&&vendorWasmName&&Object.hasOwn(vendorWasm,vendorWasmName)){const bin=Uint8Array.from(atob(vendorWasm[vendorWasmName]),c=>c.charCodeAt(0));return new Response(bin,{headers:{'Content-Type':'application/wasm','Cache-Control':'public, max-age=86400'}})}
   const vendorLib=/^\/vendor\/([a-z.-]+\.m?js)$/.exec(url.pathname)?.[1];
   if(request.method==='GET'&&vendorLib&&Object.hasOwn(vendorLibs,vendorLib))return new Response(vendorLibs[vendorLib],{headers:{'Content-Type':'application/javascript; charset=utf-8','Cache-Control':'public, max-age=86400'}});
   if(url.pathname==='/pi'&&request.method==='GET')return new Response(piHtml,{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-cache'}});
