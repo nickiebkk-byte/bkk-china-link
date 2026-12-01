@@ -1,4 +1,0 @@
-CREATE TABLE IF NOT EXISTS chat_avatars (
- user_id TEXT PRIMARY KEY NOT NULL,
- avatar INTEGER NOT NULL
-);
