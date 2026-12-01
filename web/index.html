@@ -1267,8 +1267,7 @@ function render(){
  by('account').hidden=approved&&!accountOpen;
  if(approved&&!accountOpen){document.body.classList.remove('lg-on');by('account').parentElement.classList.remove('lg-mode')}
  if(!approved||accountOpen)renderAccount();
- const allVd=/(?:^|;\s*)trip=ALL(?:;|$)/.test(document.cookie);if(allVd&&(page==='scan'||page==='wishlist'))page='dashboard';
- by('nav').innerHTML=!approved?'':Object.entries({...(accountState.member.role==='homepro'&&!allVd?{wishlist:menus.wishlist}:{}),dashboard:dashboardLabel,field:workMenus.field,...(allVd?{}:{scan:menus.scan}),offer:workMenus.offer,request:workMenus.request}).map(([id,label])=>'<button data-page="'+id+'" class="'+(page===id&&!accountOpen?'active':'')+'">'+navFace(id,id==='offers'&&accountState.member.role==='homepro'?t('ข้อเสนอจาก Vendor','供应商报价','Vendor offers'):t(...label))+pendBadge(id)+'</button>').join('')+(approved?'<button data-settings="1" class="'+(accountOpen?'active':'')+'">'+navFace('settings',t('การตั้งค่า','设置','Settings'))+'</button>':'');
+  by('nav').innerHTML=!approved?'':Object.entries({...(accountState.member.role==='homepro'?{wishlist:menus.wishlist}:{}),dashboard:dashboardLabel,field:workMenus.field,scan:menus.scan,offer:workMenus.offer,request:workMenus.request}).map(([id,label])=>'<button data-page="'+id+'" class="'+(page===id&&!accountOpen?'active':'')+'">'+navFace(id,id==='offers'&&accountState.member.role==='homepro'?t('ข้อเสนอจาก Vendor','供应商报价','Vendor offers'):t(...label))+pendBadge(id)+'</button>').join('')+(approved?'<button data-settings="1" class="'+(accountOpen?'active':'')+'">'+navFace('settings',t('การตั้งค่า','设置','Settings'))+'</button>':'');
  by('account-menu').hidden=!approved;by('account-menu').className='account-top'+(accountOpen?' active':'');by('account-menu').innerHTML=navFace('account',accountState.owner?'Admin':t('บัญชี','账户','Account'));by('account-menu').setAttribute('aria-label',accountState.owner?'Admin':t('บัญชี','账户','Account'));
  if(!approved||accountOpen)return;
  pendTouch();pendBar();
@@ -4359,7 +4358,7 @@ addEventListener('submit',e=>{const f=e.target,b=e.submitter;if(!b||!ACT.include
   const api=url.startsWith('/api/');
   if(api&&tripId){const h=new Headers(init?.headers||{});h.set('X-Trip',tripId);init={...(init||{}),headers:h}}
   const p=nativeFetch(input,init);
-  if(api&&!url.startsWith('/api/trips'))p.then(res=>{if(res.status===409||res.status===403)res.clone().json().then(d=>{if(d&&(d.error==='trip_required'||d.error==='trip_forbidden')){tripId='';setCookie();openGate()}}).catch(()=>{})}).catch(()=>{});
+  if(api&&!url.startsWith('/api/trips'))p.then(res=>{if(res.status===403&&tripId==='ALL'&&init&&init.method&&init.method!=='GET'){try{window.alert(tx('กำลังดูทุก VD (อ่านอย่างเดียว) — กรุณากดเปลี่ยน Vendor แล้วเลือก Vendor ก่อนบันทึก','当前为全部供应商（只读）— 请先切换并选择一个供应商再保存','Viewing ALL VD (read-only) — switch to a vendor before saving'))}catch{}}if(res.status===409||res.status===403)res.clone().json().then(d=>{if(d&&(d.error==='trip_required'||d.error==='trip_forbidden')){tripId='';setCookie();openGate()}}).catch(()=>{})}).catch(()=>{});
   return p;
  };
  const tx=(th,zh,en)=>t(th,zh,en);
