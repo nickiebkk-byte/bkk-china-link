@@ -6,7 +6,7 @@ workers_dev = true
 [[d1_databases]]
 binding = "DB"
 database_name = "bkk-china-link"
-database_id = "REPLACE_WITH_DATABASE_ID"   # ได้จากการสร้าง D1 ใหม่ชื่อ bkk-china-link ใน Cloudflare
+database_id = "7cd18f0a-414a-42c8-a2ef-b6f26283f8c8"   # ได้จากการสร้าง D1 ใหม่ชื่อ bkk-china-link ใน Cloudflare
 migrations_dir = "drizzle"
 
 [ai]
