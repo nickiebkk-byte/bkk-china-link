@@ -1308,7 +1308,7 @@ function scan(){
   vendorPicker()+
   '</div></section><section class="card tile-y" data-step="2"><h2>'+t('ร้านค้าชื่อ และ เลขที่','店铺名称和号码','Shop name and number')+'</h2><div class="fields shop-fields"><div class="step-row">'+input('shop',t('ชื่อร้าน','店名','Shop name'),draft.shop,'text','list="dl-shop" autocomplete="off" maxlength="150"')+
   input('booth',t('หมายเลขร้าน','摊位号','Shop no.'),draft.booth,'text','list="dl-booth" autocomplete="off" maxlength="150"')+'</div></div>'+listFor('vendor')+listFor('shop')+listFor('booth')+'</section><section class="card tile-y" data-step="3"><h2>'+t('นามบัตรร้านค้า','店铺名片','Shop business card')+'</h2><div class="card-photo"><div class="work-actions"><label class="ib" aria-label="'+t('ถ่ายภาพนามบัตร','拍名片',"Take card photo")+'"><img src="/login-assets/btn-card.webp?v=5" alt=""><input id="cardCamera" type="file" accept="image/*" capture="environment" hidden></label><label class="ib" aria-label="'+t('โหลดภาพนามบัตร','上传名片图片',"Upload card photo")+'"><img src="/login-assets/btn-upload.webp?v=5" alt=""><input id="cardFile" type="file" accept="image/*" hidden></label></div>'+(draft.card?'<div class="card-preview"><div class="cp-wrap"><img src="'+esc(draft.card)+'" alt="'+t('นามบัตร','名片',"Business card")+'"><details class="bc-menu"><summary aria-label="'+t('เมนู','菜单','Menu')+'">\u22EE</summary><div class="bc-menu-list"><button type="button" data-action="card-note">'+t('ใส่ข้อความ','添加备注','Add note')+'</button><button type="button" data-action="card-clear">'+t('ลบ','删除','Delete')+'</button></div></details></div>'+(draft.cardNote?'<p class="cp-note">'+esc(draft.cardNote)+'</p>':'')+'</div>':'')+'</div><small>'+t('ค่าที่กรอกจะอยู่ต่อเนื่องสำหรับรูปถัดไปของร้านเดียวกัน','同一店铺的下一张照片会沿用已填内容','Values stay filled for the next photos of the same shop.')+'</small></section>';
- return topCard+'<div class="layout"><section class="card stage" data-step="4"><h2>'+t('ภาพต้นฉบับ','原始照片',"Source photo")+'</h2><div class="buttons"><label class="ib" aria-label="'+t('ถ่ายภาพ','拍照',"Take photo")+'"><img src="/login-assets/btn-camera.webp?v=5" alt=""><input id="camera" type="file" accept="image/*" capture="environment" hidden></label><label class="ib" aria-label="'+t('เลือกภาพถ่ายจากเครื่อง','从相册选择照片',"Choose from gallery")+'"><img src="/login-assets/btn-photo.webp?v=5" alt=""><input id="file" type="file" accept="image/*" hidden></label>'+(canUp()?'<label class="ib" aria-label="'+t('อัปโหลดไฟล์ PDF / Excel / PowerPoint / รูป','上传 PDF / Excel / PowerPoint / 图片','Upload PDF / Excel / PowerPoint / image')+'"><img src="/login-assets/btn-upload.webp?v=5" alt=""><input id="upfile" type="file" accept=".pdf,.xlsx,.xlsm,.pptx,.csv,image/*,application/pdf" hidden></label>':'')+'</div>'+figure+'<div class="buttons ocr-under"><button data-action="ocr" class="ib" aria-label="'+t('ให้ AI อ่านรูป','AI 识别照片',"Read photo with AI")+'" '+(!draft.photo?'disabled':'')+'><img src="/login-assets/btn-aiscan.webp?v=5" alt=""></button>'+'<button class="ib" data-action="rotate" aria-label="'+t('หมุนภาพ','旋转',"Rotate photo")+'" '+(!draft.photo?'disabled':'')+'><img src="/login-assets/btn-rotate.webp?v=5" alt=""></button></div>'+(placing?'<p class="note">'+t('แตะตำแหน่งบนภาพเพื่อผูกกับรายการที่เลือก','点击图片关联当前商品',"Tap the image to link a position to the selected model.")+'</p>':'')+'</section><section class="card" data-step="5"><h2>'+t('ตรวจรายการ','核对商品',"Review models")+' <small>'+verified+'/'+draft.rows.length+'</small></h2><div class="buttons scan-actions"><button data-action="add" class="ib" aria-label="'+t('เพิ่มรุ่น','添加型号',"Add model")+'"><img src="/login-assets/btn-add.webp?v=5" alt=""></button><button class="ib" data-action="save" aria-label="'+t('บันทึกที่ยืนยัน','保存已确认',"Save confirmed")+' ('+verified+')" '+(!verified?'disabled':'')+'><img src="/login-assets/btn-save.webp?v=5" alt=""><b class="ib-badge">'+verified+'</b></button></div>'+draft.rows.map((r,i)=>'<div class="row"><button data-row="'+i+'" class="'+(selected===i?'active':'')+'"><span>'+(r.img?'<img class="up-mini" src="'+esc(r.img)+'" alt=""> ':'')+(i+1)+'. '+esc(r.name||t('รุ่นใหม่','新型号',"New model"))+' <small>'+esc(r.model)+'</small></span><span class="pill '+(r.ok?'ok':'')+'">'+(r.ok?t('ยืนยันแล้ว','已确认',"Confirmed"):t('รอตรวจ','待核对',"To review"))+'</span></button>'+(selected===i?'<div class="detail"><div class="fields">'+(r.img?'<img class="up-thumb" src="'+esc(r.img)+'" alt="'+esc(r.name)+'">':'')+fields.map(([k,th,zh,en,type])=>k==='mc'?(isHP()?mcSelect(r.mc||''):''):input(k,t(th,zh,en),r[k],type,'data-edit')).join('')+'</div><div class="buttons"><button data-action="pin" '+(!draft.photo?'disabled':'')+'>'+t('ผูกจุดบนภาพ','关联照片位置',"Link position on photo")+'</button><button data-action="remove">'+t('ลบแถว','删除',"Delete row")+'</button><button data-action="verify" class="primary">'+(r.ok?t('ยกเลิกยืนยัน','取消确认',"Undo confirmation"):t('ยืนยันแถวนี้','确认此项',"Confirm this row"))+'</button></div></div>':'')+'</div>').join('')+'</section></div>';
+ return topCard+'<div class="layout"><section class="card stage" data-step="4"><h2>'+t('ภาพต้นฉบับ','原始照片',"Source photo")+'</h2><div class="buttons"><label class="ib" aria-label="'+t('ถ่ายภาพ','拍照',"Take photo")+'"><img src="/login-assets/btn-camera.webp?v=5" alt=""><input id="camera" type="file" accept="image/*" capture="environment" hidden></label><label class="ib" aria-label="'+t('เลือกภาพถ่ายจากเครื่อง','从相册选择照片',"Choose from gallery")+'"><img src="/login-assets/btn-photo.webp?v=5" alt=""><input id="file" type="file" accept="image/*" hidden></label>'+(canUp()?'<label class="ib" aria-label="'+t('อัปโหลดไฟล์ PDF / Excel / PowerPoint / รูป','上传 PDF / Excel / PowerPoint / 图片','Upload PDF / Excel / PowerPoint / image')+'"><img src="/login-assets/btn-upload.webp?v=5" alt=""><input id="upfile" type="file" accept=".pdf,.xlsx,.xlsm,.pptx,.csv,image/*,application/pdf" hidden></label>':'')+'</div>'+figure+'<div class="buttons ocr-under"><button data-action="ocr" class="ib" aria-label="'+t('ให้ AI อ่านรูป','AI 识别照片',"Read photo with AI")+'" '+(!draft.photo?'disabled':'')+'><img src="/login-assets/btn-aiscan.webp?v=5" alt=""></button>'+'<button class="ib" data-action="rotate" aria-label="'+t('หมุนภาพ','旋转',"Rotate photo")+'" '+(!draft.photo?'disabled':'')+'><img src="/login-assets/btn-rotate.webp?v=5" alt=""></button></div>'+(placing?'<p class="note">'+t('แตะตำแหน่งบนภาพเพื่อผูกกับรายการที่เลือก','点击图片关联当前商品',"Tap the image to link a position to the selected model.")+'</p>':'')+'</section><section class="card" data-step="5"><h2>'+t('ตรวจรายการ','核对商品',"Review models")+' <small>'+verified+'/'+draft.rows.length+'</small></h2><div class="buttons scan-actions"><button data-action="add" class="ib" aria-label="'+t('เพิ่มรุ่น','添加型号',"Add model")+'"><img src="/login-assets/btn-add.webp?v=5" alt=""></button><button class="ib" data-action="save" aria-label="'+t('บันทึกที่ยืนยัน','保存已确认',"Save confirmed")+' ('+verified+')" '+(!verified?'disabled':'')+'><img src="/login-assets/btn-save.webp?v=5" alt=""><b class="ib-badge">'+verified+'</b></button>'+(draft.rows.length?'<label class="scan-all"><input type="checkbox" data-scan-all '+(draft.rows.length&&scanSel.size===draft.rows.length?'checked ':'')+'> '+t('เลือกทั้งหมด','全选','Select all')+'</label><button type="button" data-action="scan-del" '+(scanSel.size?'':'disabled')+'>🗑 '+t('ลบที่เลือก','删除所选','Delete selected')+' ('+scanSel.size+')</button>':'')+'</div>'+draft.rows.map((r,i)=>'<div class="row"><input class="work-select scan-sel" type="checkbox" data-scan-sel="'+i+'" '+(scanSel.has(i)?'checked ':'')+'aria-label="'+(i+1)+'"><button data-row="'+i+'" class="'+(selected===i?'active':'')+'"><span>'+(r.img?'<img class="up-mini" src="'+esc(r.img)+'" alt=""> ':'')+(i+1)+'. '+esc(r.name||t('รุ่นใหม่','新型号',"New model"))+' <small>'+esc(r.model)+'</small></span><span class="pill '+(r.ok?'ok':'')+'">'+(r.ok?t('ยืนยันแล้ว','已确认',"Confirmed"):t('รอตรวจ','待核对',"To review"))+'</span></button>'+(selected===i?'<div class="detail"><div class="fields">'+(r.img?'<img class="up-thumb" src="'+esc(r.img)+'" alt="'+esc(r.name)+'">':'')+fields.map(([k,th,zh,en,type])=>k==='mc'?(isHP()?mcSelect(r.mc||''):''):input(k,t(th,zh,en),r[k],type,'data-edit')).join('')+'</div><div class="buttons"><button data-action="pin" '+(!draft.photo?'disabled':'')+'>'+t('ผูกจุดบนภาพ','关联照片位置',"Link position on photo")+'</button><button data-action="remove">'+t('ลบแถว','删除',"Delete row")+'</button><button data-action="verify" class="primary">'+(r.ok?t('ยกเลิกยืนยัน','取消确认',"Undo confirmation"):t('ยืนยันแถวนี้','确认此项',"Confirm this row"))+'</button></div></div>':'')+'</div>').join('')+'</section></div>';
 }
 function plan(){return '<div class="layout"><section class="card"><h2>'+t('สร้างโจทย์จัดหา','新建采购任务',"Create sourcing brief")+'</h2><form id="plan">'+input('name',t('ชื่อโจทย์ / สินค้า','任务名称 / 商品',"Brief / Product name"),'','text','required')+input('category',t('หมวด / ช่องทางขาย','品类 / 渠道',"Category / Sales channel"))+'<div class="fields">'+input('retail',t('ราคาขายสุทธิเป้าหมาย (฿)','目标净售价（฿）',"Target net selling price (\u0e3f)"),'','number')+input('gp',t('GP เป้าหมาย (%)','目标毛利率（%）',"Target GP (%)"),'','number','max="100"')+'</div>'+input('spec',t('สเปกที่ต้องการ','规格要求',"Required specifications"))+'<button class="primary">'+t('บันทึกโจทย์','保存任务',"Save brief")+'</button></form></section><section class="card"><h2>'+t('โจทย์ทั้งหมด','全部任务',"All briefs")+'</h2>'+plans.map(p=>'<div class="row detail"><h3>'+esc(p.name)+'</h3><p>'+esc(p.category)+' · ฿'+esc(p.retail||'—')+' · GP '+esc(p.gp||'—')+'%</p><small>'+esc(p.spec)+'</small><div><button data-plan="'+p.id+'">'+t('เพิ่มข้อเสนอ','录入报价',"Add offer")+'</button></div></div>').join('')+'</section></div>'}
 const number=v=>v===''||v==null?null:Number(v);
@@ -1584,7 +1584,8 @@ document.addEventListener('click',async e=>{
   if(a==='add')add();
   if(a==='duplicate'&&row)add(row);
   if(a==='pin'&&row){placing=true;render()}
-  if(a==='remove'&&row){draft.rows.splice(selected,1);selected=-1;placing=false;storeDraft();render()}
+  if(a==='scan-del'&&scanSel.size){if(!confirm(t('ลบ '+scanSel.size+' แถวที่เลือก?','删除所选 '+scanSel.size+' 行？','Delete '+scanSel.size+' selected rows?')))return;draft.rows=draft.rows.filter((_,i)=>!scanSel.has(i));scanSel.clear();selected=-1;placing=false;storeDraft();render();return}
+  if(a==='remove'&&row){scanSel.clear();draft.rows.splice(selected,1);selected=-1;placing=false;storeDraft();render()}
   if(a==='verify'&&row){
    if(!row.ok&&(!String(row.name).trim()||(!row.manual&&row.src!=='upload'&&!(Number(row.cny)>0)))){message(row.manual?t('ใส่ชื่อสินค้าก่อน','请先填写商品名',"Enter the product name first."):t('ใส่ชื่อและยืนยันทุนต่อชิ้นก่อน','请先填写商品名和单价',"Enter the product name and confirm the unit cost first."));return}
    if(!row.ok&&isHP()&&!String(row.mc||'').trim()){message(t('กรุณาเลือก MC ของรายการนี้ก่อนยืนยัน','请先为此项选择 MC','Select the MC for this item before confirming.'));const el=document.querySelector('select[name=mc]');if(el){el.scrollIntoView({behavior:'smooth',block:'center'});el.focus()}return}
@@ -1593,6 +1594,7 @@ document.addEventListener('click',async e=>{
    if(row.ok&&accountState.member?.status==='approved'&&(accountState.member.role==='homepro'||(accountState.member.role==='vendor'&&canUp()))){await saveAccepted([row],draft.rows.length>1);return}
    storeDraft();render();
   }
+  if(a==='save')scanSel.clear();
   if(a==='save'&&accountState.member?.status==='approved'&&(accountState.member.role==='homepro'||(accountState.member.role==='vendor'&&canUp()))){
    const accepted=draft.rows.filter(r=>r.ok);
    if(!accepted.length)return;
@@ -2478,7 +2480,7 @@ const workMenus={
  request:['ขอให้ Vendor หาสินค้า','委托找货','Sourcing requests']
 };
 let workDemo=false;
-const selectedWork=new Set(), demoWorkChanges=new Map(), exportSel=new Set();
+const scanSel=new Set(), selectedWork=new Set(), demoWorkChanges=new Map(), exportSel=new Set();
 const expHas=id=>exportSel.has(id)||selectedWork.has(id);
 const expSize=()=>new Set([...exportSel,...selectedWork]).size;
 const expCountText=()=>expSize()?t('เลือกส่งออก '+expSize()+' รายการ','已选择导出 '+expSize()+' 项','Exporting '+expSize()+' selected'):t('ไม่ได้เลือก = ส่งออกทั้งหมด','未选择 = 导出全部','None selected = export all');
@@ -2659,7 +2661,8 @@ function canDecideWork(row,action){
  if(action==='approve')return Boolean(row.details.quote||row.kind==='offer')&&!['unavailable','question'].includes(row.history.at(-1)?.action);
  return action==='revise'||(action==='reject'&&row.kind==='offer');
 }
-const canSelectWork=row=>row.kind==='field'||canDecideWork(row,'cancel');
+const vOwn=row=>!workIsBuyer()&&row.kind==='field'&&row.details?.upBy==='vendor';
+const canSelectWork=row=>vOwn(row)||(workIsBuyer()&&(row.kind==='field'||canDecideWork(row,'cancel')));
 function visibleWorkRows(now=Date.now()){
  const status=workIsBuyer()?'buyer':'vendor';
  return workCompanyRows().filter(r=>workFilter==='all'||(workFilter==='mine'?(r.status===status||(workIsBuyer()&&r.status==='captured')):overdueWork(r,now)));
@@ -2670,8 +2673,9 @@ function tabBatchBar(rows){
 }
 function workBatchForm(rows){
  const selected=rows.filter(row=>selectedWork.has(row.id));
- if(!workIsBuyer()||!rows.some(canSelectWork))return '';
+ if(!rows.some(canSelectWork))return '';
  const ids=selected.length;
+ if(!workIsBuyer())return '<div class="work-batch"><div class="buttons batch-row"><strong>'+t('เลือก '+ids+' รายการ','已选择 '+ids+' 项',ids+' selected')+'</strong><button type="button" class="imgbtn" data-work-delete aria-label="'+t('ลบที่เลือก','删除所选','Delete selected')+'" '+(!ids||workBatchBusy?'disabled':'')+'><img src="/login-assets/btn-delete.webp?v=1" alt=""></button></div></div>';
  if(page==='field')return '<div class="work-batch"><div class="buttons batch-row"><strong>'+t('เลือก '+ids+' รายการ','已选择 '+ids+' 项',ids+' selected')+'</strong><button type="button" class="imgbtn" data-work-compare aria-label="'+t('เปรียบเทียบ','比较','Compare')+'" '+(ids<2?'disabled':'')+'><img src="/login-assets/btn-compare.webp?v=1" alt=""></button><button type="button" class="imgbtn" data-work-delete aria-label="'+t('ลบที่เลือก','删除所选','Delete selected')+'" '+(!ids||workBatchBusy?'disabled':'')+'><img src="/login-assets/btn-delete.webp?v=1" alt=""></button></div></div>';
  return '';
 }
@@ -2755,7 +2759,7 @@ function workCompareCard(rows){
 function workflowItemList(rows,now,opts={}){
  if(!rows.length)return '<section class="card"><p>'+t('ไม่มีรายการในตัวกรองนี้','此筛选条件下没有记录','No items match this filter.')+'</p></section>';
  const headers=['ID / MC',t('รูป','图片','Photo'),t('รุ่นสินค้า','商品型号','Product model'),t('บริษัท','公司','Company'),t('ทุนเสนอ ¥/ชิ้น','报价 ¥/件','Quote ¥/unit'),t('สถานะ','状态','Status')];
- const selectable=workIsBuyer()&&(!opts.as||opts.sel);const canSel=r=>opts.sel||canSelectWork(r);
+ const selectable=(workIsBuyer()||workItems.some(vOwn))&&(!opts.as||opts.sel);const canSel=r=>opts.sel||canSelectWork(r);
  const pg=opts.as||page;
  const isField=pg==='field'&&workIsBuyer(),isReq=(pg==='request'||pg==='offer')&&workIsBuyer();
  const fieldHeaders=[['ID / MC'],[t('รูป','图片','Photo')],[t('รุ่นสินค้า','商品型号','Product model')],['FOB ¥'],[t('จำนวน','数量','Qty')],['Landed ฿',1],[workIsBuyer()?t('ราคาขาย ฿','售价 ฿','Sale ฿'):'',1],[workIsBuyer()?'GP %':'',1],[t('สถานะ','状态','Status')]];
@@ -3010,7 +3014,7 @@ document.addEventListener('click',async event=>{
  }
  if(!Object.hasOwn(workMenus,page))return;
  if(button.hasAttribute('data-work-delete')){
-  const picked=(page==='field'&&workIsBuyer()?fieldCurRows():visibleWorkRows()).filter(r=>selectedWork.has(r.id));
+  const picked=(page==='field'&&workIsBuyer()?fieldCurRows():workIsBuyer()?visibleWorkRows():workCompanyRows()).filter(r=>selectedWork.has(r.id)&&(workIsBuyer()||vOwn(r)));
   if(!picked.length||workDemo)return;
   if(!confirm(t('ลบ '+picked.length+' รายการที่เลือก? ลบแล้วกู้คืนไม่ได้','删除所选 '+picked.length+' 项？删除后无法恢复','Delete '+picked.length+' selected items? This cannot be undone.')))return;
   workBatchBusy=true;render();
@@ -3205,10 +3209,15 @@ document.addEventListener('click',event=>{
  render();
 });
 document.addEventListener('change',event=>{
+ const sb=event.target;
+ if(sb.matches&&sb.matches('[data-scan-sel],[data-scan-all]')){
+  if(sb.hasAttribute('data-scan-all')){scanSel.clear();if(sb.checked)draft.rows.forEach((_,i)=>scanSel.add(i))}
+  else{const i=Number(sb.dataset.scanSel);if(sb.checked)scanSel.add(i);else scanSel.delete(i)}
+  render();return}
  const box=event.target;
- if(!Object.hasOwn(workMenus,page)||accountState?.member?.role!=='homepro'||workBatchBusy)return;
+ if(!Object.hasOwn(workMenus,page)||!['homepro','vendor'].includes(accountState?.member?.role)||workBatchBusy)return;
  if(box.hasAttribute('data-work-select-all')){
-  for(const row of (page==='field'&&workIsBuyer()?fieldCurRows().filter(r=>fieldSrc!=='field'||canSelectWork(r)):visibleWorkRows().filter(canSelectWork))){
+  for(const row of (page==='field'&&workIsBuyer()?fieldCurRows().filter(r=>fieldSrc!=='field'||canSelectWork(r)):(workIsBuyer()?visibleWorkRows():workCompanyRows()).filter(canSelectWork))){
    if(box.checked)selectedWork.add(row.id);else selectedWork.delete(row.id);
   }
  }else if(box.dataset.workSelect){
@@ -4418,6 +4427,7 @@ html:has(#trip-gate.on),html:has(#trip-gate.on) body{overflow:hidden!important}
 #trip-gate .tg-chip{min-height:0;padding:9px 16px;border-radius:999px;background:#fff!important;color:#141b34!important;box-shadow:none;font-weight:800;border:1px solid #e3e6f6}
 #trip-gate .tg-chip.on{background:#1b2338!important;color:#fff!important;border-color:#1b2338}
 #trip-gate .tg-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#trip-gate .tg-vd{position:relative}#trip-gate .tg-vd-ck{position:absolute;left:8px;top:8px;width:22px;height:22px;pointer-events:none}#trip-gate .tg-vd-tools{display:inline-flex;gap:6px;margin-left:10px;flex-wrap:wrap}#trip-gate .tg-vd-tools button{font-size:13px;padding:5px 10px;border-radius:8px}#trip-gate .tg-vd-tools .danger{background:#c0392b;color:#fff}.scan-sel{margin-right:6px}.scan-all{display:inline-flex;align-items:center;gap:4px;font-size:13px}
 #trip-gate .tg-vdgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 @media(min-width:700px){#trip-gate .tg-vdgrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(min-width:1000px){#trip-gate .tg-vdgrid{grid-template-columns:repeat(4,minmax(0,1fr))}}
@@ -4564,8 +4574,9 @@ html #trip-gate .tg-for-ico{width:44px!important}
   el.innerHTML=(cur.cover_at?'<img class="cvr" alt="" src="'+coverUrl(cur)+'">':'<i>'+(cur.all?'🗂':'🏢')+'</i>')+'<span class="tb-t"><b>'+esc(city)+'</b>'+((when||closed)?'<small>'+esc([when,closed].filter(Boolean).join(' · '))+'</small>':'')+'</span><button type="button" data-trip-switch class="tb-sw" aria-label="'+tx('เปลี่ยน Vendor','切换供应商','Switch vendor')+'" title="'+tx('เปลี่ยน Vendor','切换供应商','Switch vendor')+'"><img src="/login-assets/trip-switch.webp?v=1" alt=""></button><button type="button" data-ck="1" class="tb-ck" aria-label="'+tx('แชท','聊天','Chat')+'" title="'+tx('แชท','聊天','Chat')+'"><img src="/login-assets/ck-chat.webp" alt=""><span class="ck-badge" hidden></span></button><button type="button" data-pi="1" class="tb-pi" aria-label="PI" title="PI"><img src="/login-assets/icon-pi.webp?v=color" alt=""></button><button type="button" data-settings="1" class="tb-set" aria-label="'+tx('การตั้งค่า','设置','Settings')+'">'+(myAvatar()?'<img class="av" src="'+myAvatar()+'" alt="">':navImg.settings?'<img src="'+navImg.settings+'" alt="">':'⚙')+'</button>';
   window.ckPaint&&window.ckPaint();
  }
+ let vdPick=false;const vdSel=new Set();
  function card(x){
-  return '<div class="tg-card tg-vd'+(x.all?' tg-all':'')+'" role="button" tabindex="0" data-trip-enter="'+esc(x.id)+'" style="--g:'+(x.all?'linear-gradient(135deg,#0B1A5C,#2447d6)':grad(x.id))+'"><span class="tg-emoji">'+(x.all?'🗂':'🏢')+'</span><h3>'+esc(tname(x))+'</h3>'+(isOwner()&&!x.all?'<button type="button" class="tg-vd-del" data-vd-del="'+esc(x.id)+'" aria-label="'+tx('ลบ Vendor นี้','删除该供应商','Delete this vendor')+'">🗑</button>':'')+'</div>';
+  return '<div class="tg-card tg-vd'+(x.all?' tg-all':'')+'" role="button" tabindex="0" data-trip-enter="'+esc(x.id)+'" style="--g:'+(x.all?'linear-gradient(135deg,#0B1A5C,#2447d6)':grad(x.id))+'"><span class="tg-emoji">'+(x.all?'🗂':'🏢')+'</span><h3>'+esc(tname(x))+'</h3>'+(isOwner()&&!x.all?'<button type="button" class="tg-vd-del" data-vd-del="'+esc(x.id)+'" aria-label="'+tx('ลบ Vendor นี้','删除该供应商','Delete this vendor')+'">🗑</button>':'')+(vdPick&&!x.all?'<input type="checkbox" class="tg-vd-ck" data-vd-ck="'+esc(x.id)+'" '+(vdSel.has(x.id)?'checked ':'')+'>':'')+'</div>';
  }
  function piPanel(){
   const own=isOwner();
@@ -4578,7 +4589,7 @@ html #trip-gate .tg-for-ico{width:44px!important}
   gate.innerHTML='<div class="tg-bar"><img class="tg-wm" src="/login-assets/wordmark.webp?v=2" alt="BKK CHINA LINK">'+'<div class="tg-lang" role="group" aria-label="Language">'+[['th','ไทย'],['zh','中文'],['en','EN']].map(([k,l])=>'<button type="button" data-trip-lang="'+k+'" class="'+(language===k?'on':'')+'">'+l+'</button>').join('')+'</div>'+'<button class="tg-back tg-back-ico" data-trip-home aria-label="'+tx('กลับหน้าเข้าสู่ระบบ','返回登录页','Back to login')+'"><img src="/login-assets/trip-home.webp?v=2" alt=""></button>'+'</div><div class="tg-wrap"><div class="tg-head"><div><p class="tg-hi">'+tx('สวัสดี ','你好 ','Hi ')+esc(name)+' 👋</p><h1>'+tx('เลือก VENDOR','选择供应商','Select a vendor')+'</h1></div></div>'+
    '<div class="tg-tiles one"><button class="tg-tile pi'+(panel==='pi'?' on':'')+'" data-trip-panel="pi"><img class="tg-pic" src="/login-assets/icon-pi.webp?v=color" alt=""><span><b class="tg-vh">'+tx('จัดการ PI','管理 PI','Manage PI')+'</b><small>'+tx('จัดการ PI · ยังไม่เสร็จ / เสร็จแล้ว','管理 PI · 未完成 / 已完成','Manage PI · open / completed')+'</small></span></button></div>'+
    (panel==='pi'?piPanel():'')+
-   '<div class="tg-sec"><h2>VENDOR ('+trips.filter(x=>!x.all).length+')</h2></div>'+
+   '<div class="tg-sec"><h2>VENDOR ('+trips.filter(x=>!x.all).length+')</h2>'+(isOwner()&&trips.some(x=>!x.all)?'<span class="tg-vd-tools"><button type="button" data-vd-pick>'+(vdPick?tx('ยกเลิกเลือก','取消选择','Cancel'):tx('เลือกหลายรายการ','多选','Select'))+'</button>'+(vdPick?'<button type="button" data-vd-all>'+tx('เลือกทั้งหมด','全选','All')+'</button><button type="button" class="danger" data-vd-delsel '+(vdSel.size?'':'disabled')+'>🗑 '+tx('ลบที่เลือก','删除所选','Delete')+' ('+vdSel.size+')</button>':'')+'</span>':'')+'</div>'+
    (trips.length?'<div class="tg-grid tg-vdgrid">'+trips.map(card).join('')+'</div>':'<div class="tg-empty">'+tx('ยังไม่มี Vendor','暂无供应商','No vendors yet')+'</div>')+
    '</div>';
  }
@@ -4604,6 +4615,16 @@ html #trip-gate .tg-for-ico{width:44px!important}
    if(b.matches('[data-trip-switch]')){openGate();return}
    if(b.matches('[data-trip-close]')){closeGate();return}
    if(b.matches('[data-trip-home]')){b.disabled=true;try{sessionStorage.removeItem('ys-trip-picked')}catch{}try{Object.keys(sessionStorage).filter(k=>k.startsWith('ys-fx-confirmed')).forEach(k=>sessionStorage.removeItem(k))}catch{}try{await nativeFetch('/api/auth/logout',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})}catch{}location.reload();return}
+   if(b.hasAttribute('data-vd-pick')){vdPick=!vdPick;vdSel.clear();drawGate();return}
+   if(b.hasAttribute('data-vd-all')){const v=trips.filter(x=>!x.all);if(vdSel.size===v.length)vdSel.clear();else v.forEach(x=>vdSel.add(x.id));drawGate();return}
+   if(b.hasAttribute('data-vd-delsel')){
+    const list=trips.filter(x=>vdSel.has(x.id));if(!list.length)return;
+    const typed=window.prompt(tx('ลบ '+list.length+' Vendor พร้อมข้อมูลทั้งหมด ลบแล้วกู้คืนไม่ได้\n'+list.map(x=>'• '+x.name).join('\n')+'\nพิมพ์ DELETE เพื่อยืนยัน:','删除 '+list.length+' 个供应商及其全部数据，无法恢复\n输入 DELETE 确认：','Delete '+list.length+' vendors with ALL their data. This cannot be undone.\n'+list.map(x=>'• '+x.name).join('\n')+'\nType DELETE to confirm:'));
+    if(typed===null)return;if(typed.trim()!=='DELETE'){window.alert(tx('ไม่ได้พิมพ์ DELETE ไม่ได้ลบ','未输入 DELETE，未删除','Not confirmed, nothing deleted'));return}
+    b.disabled=true;let ok=0;const bad=[];
+    for(const x of list){try{const res=await nativeFetch('/api/company/delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:x.id.slice(3),name:x.name})});if(res.ok){ok++;try{if(localStorage.getItem('china-trip')===x.id){localStorage.removeItem('china-trip');tripId='';setCookie()}}catch{}}else{let er='';try{er=(await res.json()).error}catch{}bad.push(x.name+(er==='members'?' ('+tx('ยังมีบัญชีผู้ใช้','仍有账户','has user accounts')+')':''))}}catch{bad.push(x.name)}}
+    vdSel.clear();vdPick=false;await loadTrips();drawGate();
+    window.alert(tx('ลบแล้ว '+ok+' Vendor','已删除 '+ok+' 个供应商','Deleted '+ok+' vendors')+(bad.length?'\n'+tx('ลบไม่ได้: ','未删除：','Not deleted: ')+bad.join(', '):''));return}
    if(b.dataset.vdDel){e.stopPropagation();const x=trips.find(v=>v.id===b.dataset.vdDel);if(!x)return;const typed=window.prompt(tx('ลบ Vendor นี้พร้อมข้อมูลทั้งหมด (สินค้า Offers Requests PI แชท) ลบแล้วกู้คืนไม่ได้\nพิมพ์ชื่อบริษัทเพื่อยืนยัน:\n','删除该供应商及其全部数据，无法恢复\n输入公司名称确认：\n','Delete this vendor with ALL its data. This cannot be undone.\nType the company name to confirm:\n')+x.name);if(typed===null)return;
     const res=await nativeFetch('/api/company/delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:x.id.slice(3),name:typed.trim()})});
     if(res.ok){try{if(localStorage.getItem('china-trip')===x.id){localStorage.removeItem('china-trip');tripId='';setCookie()}}catch{}await loadTrips();drawGate()}
@@ -4615,6 +4636,7 @@ html #trip-gate .tg-for-ico{width:44px!important}
    return;
   }
   const c=e.target.closest('[data-trip-enter]');
+  if(c&&vdPick&&c.dataset.tripEnter!=='ALL'){const id=c.dataset.tripEnter;if(vdSel.has(id))vdSel.delete(id);else vdSel.add(id);drawGate();return}
   if(c&&!e.target.closest('label,input'))choose(c.dataset.tripEnter);
  });
  document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches?.('.tg-card[data-trip-enter]')){e.preventDefault();if(e.target.dataset.tripLock)e.target.click();else choose(e.target.dataset.tripEnter)}});
