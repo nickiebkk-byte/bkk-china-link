@@ -1,0 +1,3 @@
+# ใช้เฉพาะ npm run dev บนเครื่องตัวเอง — โหมดนี้เชื่อ header อีเมลโดยไม่ตรวจสอบ ห้ามใช้บน production
+AUTH_MODE=dev
+OWNER_EMAILS=you@example.com
