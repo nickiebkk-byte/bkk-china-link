@@ -1551,7 +1551,7 @@ document.addEventListener('click',async e=>{
  message('');
  if(el.id==='account-menu'||el.dataset.settings){accountOpen=true;render();return}
  if(el.dataset.pi){location.href='/pi';return}
- if(el.dataset.page){accountOpen=false;comparing=false;page=el.dataset.page;if(page==='catalog'){catSel.clear();selectedWork.clear();await fetchWork('field');render();return}if(Object.hasOwn(workMenus,page)){workPageNo=1;fieldSrc='field';fieldStat='';selectedWork.clear();exportSel.clear();workFilter='all';workCompanyFilter='';workMonthFilter='';await fetchWork(page)}else if((page==='commercial'||page==='dashboard')&&!isOfflineBuild)await loadCommercialPage(page);else if(page==='wishlist')await loadWishlist();else if(page==='market')await loadMarketWork();else if(Object.hasOwn(lifecycleMenus,page))await loadLifecycle(page);else render();return}
+ if(el.dataset.page){accountOpen=false;comparing=false;page=el.dataset.page;if(page==='catalog'){catSel.clear();selectedWork.clear();await fetchWork('field');render();loadPdfFiles();return}if(Object.hasOwn(workMenus,page)){workPageNo=1;fieldSrc='field';fieldStat='';selectedWork.clear();exportSel.clear();workFilter='all';workCompanyFilter='';workMonthFilter='';await fetchWork(page)}else if((page==='commercial'||page==='dashboard')&&!isOfflineBuild)await loadCommercialPage(page);else if(page==='wishlist')await loadWishlist();else if(page==='market')await loadMarketWork();else if(Object.hasOwn(lifecycleMenus,page))await loadLifecycle(page);else render();return}
  if(el.dataset.plan){draft.planId=el.dataset.plan;storeDraft();page='scan';render();return}
  if(el.dataset.row!=null){selected=Number(el.dataset.row);placing=false;render();return}
  if(el.dataset.report){
@@ -2681,6 +2681,43 @@ function workBatchForm(rows){
 }
 
 const catSel=new Set();let catVendor='',catMc='',catQ='';
+const curTrip=()=>{try{return localStorage.getItem('china-trip')||''}catch{return ''}};
+let pdfFiles=[],pdfBusy='',pdfMax=25*1024*1024;
+const fmtSize=n=>n>=1048576?(n/1048576).toFixed(1)+' MB':Math.max(1,Math.round(n/1024))+' KB';
+async function loadPdfFiles(){try{const res=await fetch('/api/files',{cache:'no-store'});if(res.ok){const d=await res.json();pdfFiles=d.files||[];pdfMax=d.max||pdfMax}}catch{}if(page==='catalog')render()}
+function pdfPanel(){
+ const inAll=curTrip()==='ALL';
+ return '<section class="card pdf-card"><h2>📄 '+t('ไฟล์ PDF ที่เก็บไว้','已存档的 PDF','Stored PDF files')+' <small>('+pdfFiles.length+')</small></h2>'+
+  (inAll?'<p class="muted">'+t('โหมดทุก VD อ่านอย่างเดียว — เข้า Vendor ที่ต้องการเพื่ออัปโหลด','全部模式为只读 — 请进入某个供应商后上传','All-vendor mode is read-only — open a vendor to upload.')+'</p>':
+   '<label class="button pdf-up'+(pdfBusy?' disabled':'')+'">⬆ '+t('อัปโหลด PDF เก็บไว้','上传 PDF 存档','Upload PDF to keep')+'<input id="pdfStore" type="file" accept="application/pdf,.pdf" hidden '+(pdfBusy?'disabled':'')+'></label>'+(pdfBusy?'<p class="muted">'+esc(pdfBusy)+'</p>':'<small class="muted">'+t('ไม่เกิน '+Math.round(pdfMax/1048576)+' MB ต่อไฟล์','每个文件不超过 '+Math.round(pdfMax/1048576)+' MB','Up to '+Math.round(pdfMax/1048576)+' MB per file')+'</small>'))+
+  (pdfFiles.length?'<div class="pdf-list">'+pdfFiles.map(f=>'<div class="pdf-row"><span class="pdf-ico">📄</span><div class="pdf-info"><b>'+esc(f.name)+'</b><small>'+fmtSize(f.size)+' · '+esc(bangkokDate(f.created))+(f.company?' · '+esc(f.company):'')+'</small></div><a class="button pdf-open" href="/api/files/get?id='+encodeURIComponent(f.id)+'" target="_blank" rel="noopener">'+t('เปิดดู','打开','Open')+'</a>'+(f.can_delete?'<button type="button" class="pdf-del" data-pdf-del="'+esc(f.id)+'" aria-label="'+t('ลบ','删除','Delete')+'">🗑</button>':'')+'</div>').join('')+'</div>':'<p class="muted">'+t('ยังไม่มีไฟล์','暂无文件','No files yet')+'</p>')+'</section>';
+}
+async function storePdf(file){
+ if(!file)return;
+ if(!/\.pdf$/i.test(file.name)){message(t('รองรับเฉพาะไฟล์ PDF','仅支持 PDF 文件','PDF files only'));return}
+ if(file.size>pdfMax){message(t('ไฟล์ใหญ่เกินกำหนด','文件过大','File is too large'));return}
+ const post=async(path,body)=>{const res=await fetch('/api/files/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const d=await res.json().catch(()=>({}));if(!res.ok)throw Error(d.error||'failed');return d};
+ try{
+  pdfBusy=t('กำลังเริ่มอัปโหลด…','开始上传…','Starting upload…');render();
+  const st=await post('start',{name:file.name,size:file.size,companyId:/^vd-/.test(curTrip())?curTrip().slice(3):undefined});
+  const buf=new Uint8Array(await file.arrayBuffer());
+  for(let n=0;n<st.chunks;n++){
+   const part=buf.subarray(n*st.chunk,Math.min(buf.length,(n+1)*st.chunk));let bin='';
+   for(let i=0;i<part.length;i+=32768)bin+=String.fromCharCode.apply(null,part.subarray(i,i+32768));
+   await post('chunk',{id:st.id,n,data:btoa(bin)});
+   pdfBusy=t('กำลังอัปโหลด '+Math.round((n+1)/st.chunks*100)+'% · อย่าปิดหน้านี้','上传中 '+Math.round((n+1)/st.chunks*100)+'% · 请勿关闭页面','Uploading '+Math.round((n+1)/st.chunks*100)+'% · keep this page open');render();
+  }
+  await post('finish',{id:st.id});
+  pdfBusy='';await loadPdfFiles();message(t('เก็บไฟล์แล้ว','已保存文件','File stored'));
+ }catch(e){pdfBusy='';render();message(e.message==='not_pdf'?t('ไฟล์นี้ไม่ใช่ PDF','不是 PDF 文件','Not a PDF file'):e.message==='too_large'?t('ไฟล์ใหญ่เกินกำหนด','文件过大','File is too large'):t('อัปโหลดไม่สำเร็จ ลองใหม่อีกครั้ง','上传失败，请重试','Upload failed. Try again.'))}
+}
+document.addEventListener('change',e=>{if(e.target.id==='pdfStore'){const f=e.target.files?.[0];e.target.value='';storePdf(f)}});
+document.addEventListener('click',async e=>{
+ const b=e.target.closest&&e.target.closest('[data-pdf-del]');if(!b)return;
+ if(!confirm(t('ลบไฟล์นี้? ลบแล้วกู้คืนไม่ได้','删除此文件？无法恢复','Delete this file? This cannot be undone.')))return;
+ b.disabled=true;try{const res=await fetch('/api/files/delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:b.dataset.pdfDel})});if(!res.ok)throw Error()}catch{message(t('ลบไม่สำเร็จ','删除失败','Could not delete'))}
+ await loadPdfFiles();
+});
 const catVendorOf=r=>String(r.details?.vendor||r.company||'').trim();
 function catalogPage(){
  if(workBusy)return '<section class="card"><p>'+t('กำลังโหลด…','加载中…','Loading…')+'</p></section>';
@@ -2707,7 +2744,7 @@ function catalogPage(){
   '<div class="cat-meta">'+(catVendorOf(r)?'<span>🏢 '+esc(catVendorOf(r))+'</span>':'')+(buyer&&d.mc?'<span class="pill ok">MC '+esc(d.mc)+'</span>':'')+'</div>'+
   '<div class="cat-meta">'+(d.cny?'<span>¥ '+fmt(d.cny)+'</span>':'')+(d.moq?'<span>MOQ '+fmt(d.moq)+'</span>':'')+'</div>'+
   (d.other?'<details class="cat-more"><summary>'+t('รายละเอียดอื่นๆ','其他信息','Other info')+'</summary><p>'+esc(d.other)+'</p></details>':'')+'</div></div>'};
- return '<section class="card">'+bar+(rows.length?'<div class="cat-list">'+rows.map(card).join('')+'</div>':'<p class="muted">'+t('ยังไม่มีรายการ — สแกนหรืออัปโหลดไฟล์แล้วกดบันทึก รายการจะมาอยู่ที่นี่','暂无记录 — 扫描或上传文件并保存后会显示在这里','Nothing yet — scan or upload a file and save; items appear here.')+'</p>')+'</section>';
+ return pdfPanel()+'<section class="card">'+bar+(rows.length?'<div class="cat-list">'+rows.map(card).join('')+'</div>':'<p class="muted">'+t('ยังไม่มีรายการ — สแกนหรืออัปโหลดไฟล์แล้วกดบันทึก รายการจะมาอยู่ที่นี่','暂无记录 — 扫描或上传文件并保存后会显示在这里','Nothing yet — scan or upload a file and save; items appear here.')+'</p>')+'</section>';
 }
 document.addEventListener('change',e=>{
  if(page!=='catalog')return;const el=e.target;
@@ -4477,7 +4514,8 @@ html:has(#trip-gate.on),html:has(#trip-gate.on) body{overflow:hidden!important}
 #trip-gate .tg-chip{min-height:0;padding:9px 16px;border-radius:999px;background:#fff!important;color:#141b34!important;box-shadow:none;font-weight:800;border:1px solid #e3e6f6}
 #trip-gate .tg-chip.on{background:#1b2338!important;color:#fff!important;border-color:#1b2338}
 #trip-gate .tg-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-#trip-gate .tg-vd{position:relative}#trip-gate .tg-vd-ck{position:absolute;left:8px;top:8px;width:22px;height:22px;pointer-events:none}#trip-gate .tg-vd-tools{display:inline-flex;gap:6px;margin-left:10px;flex-wrap:wrap}#trip-gate .tg-vd-tools button{font-size:13px;padding:5px 10px;border-radius:8px}#trip-gate .tg-vd-tools .danger{background:#c0392b;color:#fff}.cat-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-bottom:8px}.cat-f{display:flex;flex-direction:column;gap:2px;font-size:.8rem;min-width:0}.cat-f select,.cat-f input{width:100%;min-width:0}.cat-bulk{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:6px 0 10px}.cat-bulk button{font-size:13px;padding:6px 10px;border-radius:8px}.cat-count{font-weight:700}.cat-list{display:grid;gap:8px}.cat-card{display:grid;grid-template-columns:34px 76px minmax(0,1fr);align-items:center;gap:8px;border:1px solid var(--line);border-radius:12px;padding:8px;background:#fff}.cat-ck{justify-self:center;align-self:center}.cat-pic{width:76px;height:76px;border-radius:10px;background:#eef1f6;overflow:hidden;display:flex;align-items:center;justify-content:center}.cat-pic img{width:100%;height:100%;object-fit:contain}.cat-info{min-width:0;overflow-wrap:anywhere}.cat-meta{display:flex;flex-wrap:wrap;gap:6px;font-size:.82rem;margin-top:3px}.cat-more summary{font-size:.8rem;cursor:pointer;margin-top:3px}.cat-more p{margin:4px 0 0;font-size:.8rem}
+#trip-gate .tg-vd{position:relative}#trip-gate .tg-vd-ck{position:absolute;left:8px;top:8px;width:22px;height:22px;pointer-events:none}#trip-gate .tg-vd-tools{display:inline-flex;gap:6px;margin-left:10px;flex-wrap:wrap}#trip-gate .tg-vd-tools button{font-size:13px;padding:5px 10px;border-radius:8px}#trip-gate .tg-vd-tools .danger{background:#c0392b;color:#fff}.pdf-card h2{margin:0 0 8px}.pdf-up{display:inline-flex;align-items:center;gap:6px;cursor:pointer}.pdf-up.disabled{opacity:.5;pointer-events:none}.pdf-list{display:grid;gap:8px;margin-top:10px}.pdf-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;gap:8px;border:1px solid var(--line);border-radius:12px;padding:8px;background:#fff}.pdf-info{min-width:0;overflow-wrap:anywhere;display:flex;flex-direction:column}.pdf-info small{color:var(--muted)}.pdf-open{padding:6px 12px;font-size:13px;border-radius:8px;text-decoration:none}.pdf-del{background:#fdecea!important;color:#c0392b!important;border:1px solid #f5b7b1!important;font-size:16px;padding:4px 8px;border-radius:8px;min-height:0}
+.cat-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-bottom:8px}.cat-f{display:flex;flex-direction:column;gap:2px;font-size:.8rem;min-width:0}.cat-f select,.cat-f input{width:100%;min-width:0}.cat-bulk{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:6px 0 10px}.cat-bulk button{font-size:13px;padding:6px 10px;border-radius:8px}.cat-count{font-weight:700}.cat-list{display:grid;gap:8px}.cat-card{display:grid;grid-template-columns:34px 76px minmax(0,1fr);align-items:center;gap:8px;border:1px solid var(--line);border-radius:12px;padding:8px;background:#fff}.cat-ck{justify-self:center;align-self:center}.cat-pic{width:76px;height:76px;border-radius:10px;background:#eef1f6;overflow:hidden;display:flex;align-items:center;justify-content:center}.cat-pic img{width:100%;height:100%;object-fit:contain}.cat-info{min-width:0;overflow-wrap:anywhere}.cat-meta{display:flex;flex-wrap:wrap;gap:6px;font-size:.82rem;margin-top:3px}.cat-more summary{font-size:.8rem;cursor:pointer;margin-top:3px}.cat-more p{margin:4px 0 0;font-size:.8rem}
 .scan-row{display:grid;grid-template-columns:40px minmax(0,1fr);align-items:center}.scan-row>.scan-sel{grid-column:1;grid-row:1;width:22px;height:22px;justify-self:center;align-self:center;margin:0}.scan-row>button{grid-column:2;grid-row:1;min-width:0}.scan-row>.detail{grid-column:1/-1;grid-row:2}.scan-bulk{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0;max-width:100%}.scan-bulk button{font-size:13px;padding:6px 10px;border-radius:8px;max-width:100%;white-space:normal}.scan-all{white-space:nowrap;display:inline-flex;align-items:center;gap:4px;font-size:13px}
 #trip-gate .tg-vdgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 @media(min-width:700px){#trip-gate .tg-vdgrid{grid-template-columns:repeat(3,minmax(0,1fr))}}

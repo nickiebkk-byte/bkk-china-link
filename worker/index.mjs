@@ -8,6 +8,7 @@
 /*__WISH_API__*/
 /*__PI_API__*/
 /*__CHAT_API__*/
+/*__FILES_API__*/
 /*__TRIPS_API__*/
 const html = __HTML_ASSET__;
 const piHtml = __PI_HTML_ASSET__;
@@ -79,15 +80,16 @@ export default {
    if(url.pathname==='/api/extract')return await extractAPI({request,env,db,member,userId,owner,json});
    if(url.pathname==='/api/trips'||url.pathname.startsWith('/api/trips/'))return await tripsAPI({request,url,db,member,userId,json,owner});
    let trip=null;
-   if(['/api/commercial','/api/delivery','/api/sales','/api/kl','/api/wishlist','/api/wishlist/items','/api/wishlist/photo','/api/wishlist/sent'].includes(url.pathname)||url.pathname.startsWith('/api/pi/')||url.pathname==='/api/work'||url.pathname.startsWith('/api/work/')||(url.pathname.startsWith('/api/chat')&&url.pathname!=='/api/chat/image')){
+   if(['/api/commercial','/api/delivery','/api/sales','/api/kl','/api/wishlist','/api/wishlist/items','/api/wishlist/photo','/api/wishlist/sent'].includes(url.pathname)||url.pathname.startsWith('/api/pi/')||url.pathname==='/api/files'||url.pathname.startsWith('/api/files/')||url.pathname==='/api/work'||url.pathname.startsWith('/api/work/')||(url.pathname.startsWith('/api/chat')&&url.pathname!=='/api/chat/image')){
     if(member?.status!=='approved')return json({error:'forbidden'},403);
     const found=await resolveTrip({request,db,member,owner,env});
-    if(found.trip?.all&&!(request.method==='GET'&&(url.pathname==='/api/commercial'||(url.pathname.startsWith('/api/work')&&url.pathname!=='/api/work/rates'))))return json({error:'all_readonly'},403);
+    if(found.trip?.all&&!(request.method==='GET'&&(url.pathname==='/api/commercial'||(url.pathname.startsWith('/api/work')&&url.pathname!=='/api/work/rates')||url.pathname==='/api/files'||url.pathname==='/api/files/get')))return json({error:'all_readonly'},403);
     if(!found.trip)return json({error:found.error},found.error==='trip_required'?409:403);
     trip=found.trip;
     if(request.method!=='GET'&&trip.status==='closed'&&!owner)return json({error:'trip_closed'},403);
    }
    if(url.pathname==='/api/chat'||url.pathname.startsWith('/api/chat/'))return await chatAPI({request,url,db,member,userId,email,json,owner,trip});
+   if(url.pathname==='/api/files'||url.pathname.startsWith('/api/files/'))return await filesAPI({request,url,db,member,userId,json,trip});
    if(url.pathname.startsWith('/api/pi/'))return await piAPI({request,url,db,member,userId,json,owner,trip});
    if(url.pathname.startsWith('/api/wishlist'))return await wishAPI({request,url,db,member,json,trip});
    if(url.pathname==='/api/kl')return await klAPI({request,url,db,member,json,trip});
