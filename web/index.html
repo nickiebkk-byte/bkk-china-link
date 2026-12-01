@@ -1336,7 +1336,7 @@ function compare(){
 function sanitize(raw){
  if(!raw||typeof raw!=='object')throw Error();
  const row=Object.fromEntries(fields.map(([key,,,,type])=>{
-  const v=raw[key]; return [key,type==='text'?(typeof v==='string'?v.slice(0,300):''):(v!==''&&v!=null&&Number.isFinite(+v)&&+v>=0?+v:'')];
+  const v=raw[key]; return [key,type==='text'?(typeof v==='string'?v.slice(0,key==='other'?600:300):''):(v!==''&&v!=null&&Number.isFinite(+v)&&+v>=0?+v:'')];
  }));
  for(const k of ['x','y'])if(typeof raw[k]==='number'&&raw[k]>=0&&raw[k]<=100)row[k]=raw[k];
  if(Array.isArray(raw.box)&&raw.box.length===4&&raw.box.every(v=>typeof v==='number'&&v>=0&&v<=100)&&raw.box[2]-raw.box[0]>=5&&raw.box[3]-raw.box[1]>=5)row.box=raw.box;

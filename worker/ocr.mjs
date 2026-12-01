@@ -1,5 +1,5 @@
 const cardPrompt='This photo shows a business card, possibly on a table or in a hand. Find the card itself (the whole rectangular card, edge to edge, ignoring the background). Return JSON only: {"box":[x0,y0,x1,y1]} with values 0-100 as percent of image width/height (top-left origin). If there is no card, return {"box":null}.';
-const ocrPrompt='Read this photo from a China wholesale market. It may show several products with handwritten notes next to them. Return a JSON array. One object per product or model code (separate objects for variants sharing a box): name (product name in Thai if you can tell what it is, else as written), model (code as written, or empty), cny (the FOB unit price in CNY as a number, or null), pcs (number of pieces as a number, or null), other (any other handwritten or printed information for that product, such as CBM/volume, MOQ, carton size, weight, colour or notes, written as short text, or empty), x and y (center of that product as percent 0-100 from the left and the top), and box (a tight rectangle around that product only, excluding neighbouring products, as [left, top, right, bottom] in percent 0-100). Use null when unclear. Never guess prices.';
+const ocrPrompt='Read this photo from a China wholesale market. It may show several products with handwritten notes next to them. Return a JSON array. One object per product or model code (separate objects for variants sharing a box): name (product name in Thai if you can tell what it is, else as written), model (code as written, or empty), cny (the FOB unit price in CNY as a number, or null), pcs (number of pieces as a number, or null), other (EVERYTHING else shown for that product that does not fit name, model, cny or pcs: CBM/volume, MOQ, carton size, weight, size, material, colour, packing, tiered or other-currency prices, remarks and any handwritten notes. Keep all of it as text separated by " · "; never drop information; empty only if nothing else is shown), x and y (center of that product as percent 0-100 from the left and the top), and box (a tight rectangle around that product only, excluding neighbouring products, as [left, top, right, bottom] in percent 0-100). Use null when unclear. Never guess prices.';
 async function ocrAPI({request,url,env,db,member,userId,json}){
  if(url.pathname!=='/api/ocr'||request.method!=='POST')return json({error:'not_found'},404);
  if(member?.status!=='approved')return json({error:'forbidden'},403);
@@ -41,7 +41,7 @@ async function ocrAPI({request,url,env,db,member,userId,json}){
  if(rows&&!Array.isArray(rows)&&typeof rows==='object')rows=Object.values(rows).find(Array.isArray);
  if(!Array.isArray(rows))return json({error:'unreadable'},502);
  const num=v=>typeof v==='number'&&Number.isFinite(v)&&v>=0?v:null,pct=v=>typeof v==='number'&&v>=0&&v<=100?v:null;
- return json({rows:rows.slice(0,60).filter(r=>r&&typeof r==='object').map(r=>({name:String(r.name??'').slice(0,150),model:String(r.model??'').slice(0,80),cny:num(r.cny),pcs:num(r.pcs),other:String(r.other??'').slice(0,300),x:pct(r.x),y:pct(r.y),box:Array.isArray(r.box)&&r.box.length===4&&r.box.every(v=>typeof v==='number'&&v>=0&&v<=100)&&r.box[2]-r.box[0]>=5&&r.box[3]-r.box[1]>=5?r.box:null}))});
+ return json({rows:rows.slice(0,60).filter(r=>r&&typeof r==='object').map(r=>({name:String(r.name??'').slice(0,150),model:String(r.model??'').slice(0,80),cny:num(r.cny),pcs:num(r.pcs),other:String(r.other??'').slice(0,600),x:pct(r.x),y:pct(r.y),box:Array.isArray(r.box)&&r.box.length===4&&r.box.every(v=>typeof v==='number'&&v>=0&&v<=100)&&r.box[2]-r.box[0]>=5&&r.box[3]-r.box[1]>=5?r.box:null}))});
 }
 
 /* ---------- ไฟล์อัปโหลด: สิทธิ์ + ให้ AI อ่านแคตตาล็อก/ใบเสนอราคา ---------- */
@@ -63,7 +63,7 @@ async function setUploadUser(db,targetId,allow){
 const catalogPrompt='You are reading one page / slide / sheet chunk of a supplier product catalog or quotation, given as pictures, extracted text, or both. Extract every distinct product. Return JSON only: an array of objects with these keys: '+
  'name (product name as written; keep the original language), model (model / item code as written, else ""), '+
  'price (unit price as a number if the document shows one, else null; never guess), currency (as written, e.g. "CNY", "RMB", "USD", "¥", "$", else ""), '+
- 'moq (minimum order quantity as an integer if shown, else null; never guess), other (short spec: size, material, colour, packing, notes; max 200 characters; "" if none), '+
+ 'moq (minimum order quantity as an integer if shown, else null; never guess), other (EVERYTHING else shown for this product that does not fit the other keys: size, material, colour, packing, carton size, CBM, weight, tiered or other-currency prices, delivery time, certifications, remarks. Keep it all as text separated by " · "; never drop information; max 600 characters; "" only if nothing else is shown), '+
  'imgIndex (0-based index of the provided picture that shows this product, or null), '+
  'box ([x0,y0,x1,y1] as percent 0-100 of that picture, top-left origin, tightly around the product PHOTO only and not its text; null if no photo can be located), '+
  'row (for text tables, the row number printed before the line in the text, else null). '+
@@ -112,7 +112,7 @@ async function extractAPI({request,env,db,member,userId,owner,json}){
  const pct=v=>typeof v==='number'&&v>=0&&v<=100;
  return json({rows:rows.slice(0,80).filter(r=>r&&typeof r==='object').map(r=>({
   name:String(r.name??'').slice(0,150),model:String(r.model??'').slice(0,80),price:num(r.price),currency:String(r.currency??'').slice(0,12),
-  moq:(n=>n===null?null:Math.round(n))(num(r.moq)),other:String(r.other??'').slice(0,300),
+  moq:(n=>n===null?null:Math.round(n))(num(r.moq)),other:String(r.other??'').slice(0,600),
   imgIndex:Number.isInteger(r.imgIndex)&&r.imgIndex>=0&&r.imgIndex<images.length?r.imgIndex:null,
   box:Array.isArray(r.box)&&r.box.length===4&&r.box.every(pct)&&r.box[2]-r.box[0]>=3&&r.box[3]-r.box[1]>=3?r.box:null,
   row:Number.isInteger(r.row)&&r.row>=0?r.row:null})).filter(r=>r.name||r.model)});
