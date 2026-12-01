@@ -17,6 +17,7 @@ async function call(who,method,path,body,trip){
  return {status:res.status,data:(res.headers.get('content-type')||'').includes('json')?await res.json():null};
 }
 let n=0;const ok=(name,c)=>{assert.ok(c,name);console.log('  ✓',name);n++};
+const jpeg='data:image/jpeg;base64,/9j/'+'A'.repeat(40);
 const boss='boss@example.com',hp2='hp2@homepro.co.th',va='a@alpha.cn',vb='b@beta.cn',pend='p@alpha.cn';
 console.log('Setup');
 await call(boss,'POST','/api/register',{role:'homepro'});
@@ -62,4 +63,21 @@ console.log('Per-vendor FX / fee');
 r=await call(boss,'POST','/api/work/rates',{fx:5,fee:2},A);ok('rates saved in workspace A',r.status===200);
 r=await call(boss,'GET','/api/work/rates',null,A);const fa=r.data;
 r=await call(boss,'GET','/api/work/rates',null,B);ok('workspace B keeps its own rates',fa.fx===5&&r.data.fx!==5);
+console.log('Delete vendor / delete item');
+const comp=(await call(boss,'POST','/api/company',{name:'Temp Co'}),(await call(boss,'GET','/api/account')).data.companies.find(c=>c.name==='Temp Co').id);
+await call(boss,'GET','/api/trips');
+const tmpRow=id();await call(boss,'POST','/api/work',{kind:'field',id:tmpRow,name:'Temp item',model:'T1',cny:1,companyId:comp},'vd-'+comp);
+r=await call(boss,'POST','/api/company/delete',{id:comp,name:'wrong'});ok('delete vendor needs the exact company name',r.status===400);
+r=await call(va,'POST','/api/company/delete',{id:comp,name:'Temp Co'});ok('only the owner can delete a vendor',r.status===403);
+r=await call(boss,'POST','/api/company/delete',{id:cos['Alpha Home Co'],name:'Alpha Home Co'});ok('vendor with user accounts is refused (accounts are never deleted)',r.status===409&&r.data.error==='members');
+r=await call(boss,'POST','/api/company/delete',{id:comp,name:'Temp Co'});ok('vendor without accounts is deleted with its data',r.status===200&&!sqlite.prepare('SELECT 1 FROM sourcing_work WHERE id=?').get(tmpRow)&&!sqlite.prepare("SELECT 1 FROM trips WHERE id=?").get('vd-'+comp)&&!sqlite.prepare('SELECT 1 FROM companies WHERE id=?').get(comp));
+r=await call(boss,'GET','/api/trips');ok('deleted vendor disappears from the picker',!r.data.trips.some(t=>t.name==='Temp Co'));
+const ownId=id();
+sqlite.exec("INSERT OR IGNORE INTO app_settings(key,value) VALUES('x','x')".replace('INSERT OR IGNORE INTO app_settings(key,value) VALUES(\'x\',\'x\')','SELECT 1'));
+r=await call(va,'POST','/api/work',{kind:'field',source:'upload',id:ownId,name:'My upload',model:'U1',cny:2,moq:100,photo:jpeg},A);ok('vendor uploads a row',r.status===200);
+r=await call(va,'POST','/api/work/action',{id:ownId,action:'delete'},A);ok('vendor deletes the row it uploaded itself',r.status===200);
+const hpRow=(await call(boss,'GET','/api/work?kind=field',null,A)).data.items[0].id;
+r=await call(va,'POST','/api/work/action',{id:hpRow,action:'delete'},A);ok('vendor cannot delete a HomePro row',r.status===403);
+r=await call(boss,'POST','/api/work/action',{id:hpRow,action:'delete'},A);ok('HomePro deletes any product row',r.status===200);
+
 console.log('\nVENDOR WORKSPACE TESTS PASSED ('+n+')');

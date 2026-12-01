@@ -86,9 +86,9 @@ r=await req('POST','/api/company/rename',{body:{id:newCid,name:'Admin Renamed Co
 r=await req('POST','/api/company/rename',{body:{id:newCid,name:'Yiwu Test Co'},cookie:adminCk}); ok('rename to existing name → 409',r.status===409);
 r=await req('POST','/api/access/update',{body:{userId:vid,role:'vendor',companyId:newCid},cookie:adminCk}); ok('admin revises member company',r.status===200&&sqlite.prepare('SELECT company_id FROM memberships WHERE user_id=?').get(vid).company_id===newCid);
 r=await req('POST','/api/access/update',{body:{userId:vid,role:'vendor',companyId:'nope'},cookie:adminCk}); ok('revise with unknown company rejected',r.status===400);
-r=await req('POST','/api/company/delete',{body:{id:newCid},cookie:adminCk}); ok('cannot delete vendor still linked to a member',r.status===409);
+r=await req('POST','/api/company/delete',{body:{id:newCid,name:'Admin Renamed Co'},cookie:adminCk}); ok('cannot delete vendor still linked to a member',r.status===409);
 r=await req('POST','/api/access/update',{body:{userId:vid,role:'vendor',companyId:cid},cookie:adminCk});
-r=await req('POST','/api/company/delete',{body:{id:newCid},cookie:adminCk}); ok('admin deletes unused vendor',r.status===200);
+r=await req('POST','/api/company/delete',{body:{id:newCid,name:'Admin Renamed Co'},cookie:adminCk}); ok('admin deletes unused vendor',r.status===200);
 r=await req('POST','/api/auth/signup',{body:{email:'tmp@x.cn',password:'temp-pass-123',code:'INVITE-1'}});
 const tmpCk='ys_session='+r.cookie; await req('POST','/api/register',{body:{role:'vendor',companyId:cid},cookie:tmpCk});
 const tmpId=sqlite.prepare("SELECT id FROM users WHERE email='tmp@x.cn'").get().id;

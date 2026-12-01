@@ -1897,7 +1897,7 @@ async function updateAccount(path,data){
   const res=await fetch('/api/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
   if(!res.ok){
    const result=await res.json();
-   accountError=result.error==='duplicate'?t('มีบริษัทชื่อนี้แล้ว','公司名称已存在','This company already exists.'):result.error==='conflict'?t('ลบไม่ได้ เพราะมีงานหรือข้อมูลผูกอยู่ (สำหรับบัญชีให้ใช้ ระงับ แทน)','无法删除：存在关联数据（账户请改用停用）','Cannot delete: linked data exists (use Suspend for accounts).'):result.error==='forbidden'?t('ไม่มีสิทธิ์ทำรายการนี้ (เป็นอีเมลเจ้าของระบบหรือยังไม่ได้ login Admin)','无权执行此操作','Not allowed (owner account, or not signed in as Admin).'):result.error==='company'?t('กรุณาเลือกบริษัท','请选择公司','Choose a company.'):t('บันทึกไม่ได้ กรุณาลองอีกครั้ง','保存失败，请重试','Could not save. Try again.');
+   accountError=result.error==='duplicate'?t('มีบริษัทชื่อนี้แล้ว','公司名称已存在','This company already exists.'):result.error==='members'?t('ลบไม่ได้ เพราะยังมีบัญชีผู้ใช้ผูกกับบริษัทนี้ กรุณาลบหรือย้ายบัญชีเหล่านั้นก่อน','无法删除：仍有账户属于该公司，请先删除或转移这些账户','Cannot delete: user accounts are still linked to this company. Remove or move them first.'):result.error==='name_mismatch'?t('ชื่อไม่ตรง ไม่ได้ลบ','名称不一致，未删除','Name did not match, nothing deleted'):result.error==='conflict'?t('ลบไม่ได้ เพราะมีงานหรือข้อมูลผูกอยู่ (สำหรับบัญชีให้ใช้ ระงับ แทน)','无法删除：存在关联数据（账户请改用停用）','Cannot delete: linked data exists (use Suspend for accounts).'):result.error==='forbidden'?t('ไม่มีสิทธิ์ทำรายการนี้ (เป็นอีเมลเจ้าของระบบหรือยังไม่ได้ login Admin)','无权执行此操作','Not allowed (owner account, or not signed in as Admin).'):result.error==='company'?t('กรุณาเลือกบริษัท','请选择公司','Choose a company.'):t('บันทึกไม่ได้ กรุณาลองอีกครั้ง','保存失败，请重试','Could not save. Try again.');
   }else accountError='';
  }catch{accountError=t('ติดต่อระบบไม่ได้ กรุณาลองอีกครั้ง','无法连接，请重试','Could not connect. Try again.')}
  await refreshAccount();
@@ -1913,8 +1913,10 @@ document.addEventListener('submit',async e=>{
   e.preventDefault();
   const id=e.target.dataset.companyEdit,name=new FormData(e.target).get('name');
   if(e.submitter?.value==='delete'){
-   if(!confirm(t('ลบ Vendor นี้ออกจากรายชื่อ? (ลบไม่ได้ถ้ามีงานหรือสมาชิกผูกอยู่)','从名单中删除该供应商？（若有关联任务或成员则无法删除）','Delete this vendor from the list? (Not possible if work or members are linked.)')))return;
-   await updateAccount('company/delete',{id});
+   const cname=String(name||'').trim();
+   const typed=window.prompt(t('ลบ Vendor นี้พร้อมข้อมูลทั้งหมด (สินค้า Offers Requests PI แชท) ลบแล้วกู้คืนไม่ได้\nพิมพ์ชื่อบริษัทเพื่อยืนยัน:\n','删除该供应商及其全部数据（商品、报价、请求、PI、聊天），无法恢复\n输入公司名称确认：\n','Delete this vendor with ALL its data (products, offers, requests, PI, chat). This cannot be undone.\nType the company name to confirm:\n')+cname);
+   if(typed===null)return;
+   await updateAccount('company/delete',{id,name:typed.trim()});
   }else await updateAccount('company/rename',{id,name});
   return;
  }
@@ -2616,7 +2618,7 @@ function actionsRow(row){
  const ic=n=>'<img class="wa-ico" src="/login-assets/act-'+n+'.webp?v=1" alt="">';
  const photo=row.has_photo?'<a class="button wa-btn" target="_blank" rel="noopener" href="/api/work/photo?id='+encodeURIComponent(row.id)+'">'+ic('open-photo')+'<span>'+t('เปิดรูป','查看图片','Photo')+'</span></a>':'';
  const card=d.hasCard?'<a class="button wa-btn" target="_blank" rel="noopener" href="/api/work/photo?type=card&id='+encodeURIComponent(row.id)+'">'+ic('open-card')+'<span>'+t('นามบัตร','名片','Card')+'</span></a>':'';
- const del=(row.kind!=='field'&&workIsBuyer())?'<button type="button" class="button wa-btn wa-del" data-row-delete="'+esc(row.id)+'"'+(workDemo?' disabled':'')+'>'+ic('delete')+'<span>'+t('ลบ','删除','Delete')+'</span></button>':'';
+ const del=(workIsBuyer()||(row.kind==='field'&&row.details?.upBy==='vendor'))?'<button type="button" class="button wa-btn wa-del" data-row-delete="'+esc(row.id)+'"'+(workDemo?' disabled':'')+'>'+ic('delete')+'<span>'+t('ลบ','删除','Delete')+'</span></button>':'';
  const ap=(k,label)=>'<button type="button" class="button wa-btn wa-ap'+(d[k+'Approved']?' active':'')+'" data-approve="'+k+'" data-approve-id="'+esc(row.id)+'" aria-pressed="'+(d[k+'Approved']?'true':'false')+'"'+(workDemo||(!accountState.owner&&(k==='hp')!==workIsBuyer())?' disabled':'')+'>'+ic('approve')+'<span>'+label+'</span></button>';
  const second=photo+card+del;
  return '<p class="wa-note"><b>'+t('Vendor ต้องกด Vendor Approve เพื่อยืนยันราคา Final ทุกครั้ง','供应商每次都必须点击 Vendor Approve 确认最终价格','Vendor must press Vendor Approve to confirm the final price every time')+'</b></p>'+((d.updBy||d.hpBy||d.vdBy)?'<p class="wa-by">'+(d.updBy?'<span>updated by <b>'+esc(d.updBy)+'</b></span>':'')+((d.hpBy&&workIsBuyer())?'<span>approved by <b>'+esc(d.hpBy)+'</b> (HomePro)</span>':'')+(d.vdBy?'<span>approved by <b>'+esc(d.vdBy)+'</b> (Vendor)</span>':'')+'</p>':'')+'<div class="wa-wrap"><div class="work-actions wa-row wa-top">'+(workIsBuyer()?ap('hp','HomePro Approve'):'')+ap('vd','Vendor Approve')+(workIsBuyer()&&!workDemo?'<button type="button" class="button wa-btn wa-sample'+(d.sampleReq?' active':'')+'" data-sample-id="'+esc(row.id)+'" aria-pressed="'+(d.sampleReq?'true':'false')+'"><span>'+t('ขอตัวอย่าง','索取样品','Request sample')+'</span></button>':'')+'</div>'+(second?'<div class="work-actions wa-row wa-sub">'+second+'</div>':'')+'</div>';
@@ -4423,6 +4425,8 @@ html:has(#trip-gate.on),html:has(#trip-gate.on) body{overflow:hidden!important}
 #trip-gate .tg-card.tg-vd .tg-emoji{position:static!important;font-size:1.5rem;line-height:1}
 #trip-gate .tg-card.tg-vd h3{position:static!important;margin:0;font-size:.85rem;line-height:1.2;word-break:break-word}
 #trip-gate .tg-card.tg-vd.tg-all{grid-column:1/-1}
+#trip-gate .tg-card.tg-vd{position:relative}
+#trip-gate .tg-vd-del{position:absolute;top:6px;right:6px;min-height:0;width:30px;height:30px;padding:0;border-radius:999px;background:rgba(255,255,255,.9)!important;color:#b00020!important;border:0;box-shadow:none;font-size:.95rem;line-height:1}
 @media(min-width:620px){#trip-gate .tg-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 #trip-gate .tg-card{position:relative;aspect-ratio:3/4;border-radius:28px;overflow:hidden;cursor:pointer;color:#fff;background:var(--g);box-shadow:0 16px 30px -16px rgba(20,30,90,.65);display:flex;flex-direction:column;justify-content:flex-end;padding:14px;isolation:isolate}
 #trip-gate .tg-card>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
@@ -4561,7 +4565,7 @@ html #trip-gate .tg-for-ico{width:44px!important}
   window.ckPaint&&window.ckPaint();
  }
  function card(x){
-  return '<div class="tg-card tg-vd'+(x.all?' tg-all':'')+'" role="button" tabindex="0" data-trip-enter="'+esc(x.id)+'" style="--g:'+(x.all?'linear-gradient(135deg,#0B1A5C,#2447d6)':grad(x.id))+'"><span class="tg-emoji">'+(x.all?'🗂':'🏢')+'</span><h3>'+esc(tname(x))+'</h3></div>';
+  return '<div class="tg-card tg-vd'+(x.all?' tg-all':'')+'" role="button" tabindex="0" data-trip-enter="'+esc(x.id)+'" style="--g:'+(x.all?'linear-gradient(135deg,#0B1A5C,#2447d6)':grad(x.id))+'"><span class="tg-emoji">'+(x.all?'🗂':'🏢')+'</span><h3>'+esc(tname(x))+'</h3>'+(isOwner()&&!x.all?'<button type="button" class="tg-vd-del" data-vd-del="'+esc(x.id)+'" aria-label="'+tx('ลบ Vendor นี้','删除该供应商','Delete this vendor')+'">🗑</button>':'')+'</div>';
  }
  function piPanel(){
   const own=isOwner();
@@ -4600,6 +4604,11 @@ html #trip-gate .tg-for-ico{width:44px!important}
    if(b.matches('[data-trip-switch]')){openGate();return}
    if(b.matches('[data-trip-close]')){closeGate();return}
    if(b.matches('[data-trip-home]')){b.disabled=true;try{sessionStorage.removeItem('ys-trip-picked')}catch{}try{Object.keys(sessionStorage).filter(k=>k.startsWith('ys-fx-confirmed')).forEach(k=>sessionStorage.removeItem(k))}catch{}try{await nativeFetch('/api/auth/logout',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})}catch{}location.reload();return}
+   if(b.dataset.vdDel){e.stopPropagation();const x=trips.find(v=>v.id===b.dataset.vdDel);if(!x)return;const typed=window.prompt(tx('ลบ Vendor นี้พร้อมข้อมูลทั้งหมด (สินค้า Offers Requests PI แชท) ลบแล้วกู้คืนไม่ได้\nพิมพ์ชื่อบริษัทเพื่อยืนยัน:\n','删除该供应商及其全部数据，无法恢复\n输入公司名称确认：\n','Delete this vendor with ALL its data. This cannot be undone.\nType the company name to confirm:\n')+x.name);if(typed===null)return;
+    const res=await nativeFetch('/api/company/delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:x.id.slice(3),name:typed.trim()})});
+    if(res.ok){try{if(localStorage.getItem('china-trip')===x.id){localStorage.removeItem('china-trip');tripId='';setCookie()}}catch{}await loadTrips();drawGate()}
+    else{let er='';try{er=(await res.json()).error}catch{}gateMsg=er==='members'?tx('ลบไม่ได้ เพราะยังมีบัญชีผู้ใช้ผูกกับบริษัทนี้ กรุณาลบหรือย้ายบัญชีก่อน','无法删除：仍有账户属于该公司','Cannot delete: user accounts are still linked to this company.'):er==='name_mismatch'?tx('ชื่อไม่ตรง ไม่ได้ลบ','名称不一致，未删除','Name did not match, nothing deleted'):tx('ลบไม่สำเร็จ','删除失败','Could not delete');window.alert(gateMsg)}
+    return}
    if(b.dataset.tripPi){const id=b.dataset.tripPi;try{sessionStorage.setItem('ys-trip-picked','1')}catch{}tripId=id;try{localStorage.setItem('china-trip',id)}catch{}setCookie();location.href='/pi?list=1';return}
    if(b.dataset.tripPanel){panel=panel===b.dataset.tripPanel?null:b.dataset.tripPanel;gateMsg='';drawGate();return}
    if(b.dataset.tripLang){language=b.dataset.tripLang;persist('ys-lang',language);document.documentElement.lang=language==='zh'?'zh-Hans':language;drawGate();try{render()}catch{}return}

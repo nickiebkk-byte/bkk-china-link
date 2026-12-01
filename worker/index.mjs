@@ -151,8 +151,22 @@ export default {
      const result=await db.prepare('UPDATE companies SET name=? WHERE id=? AND NOT EXISTS (SELECT 1 FROM companies WHERE name=? AND id<>?)').bind(name,id,name,id).run();
      return result.meta.changes?json({ok:true}):json({error:'duplicate'},409);
     }
-    try{await db.prepare('DELETE FROM companies WHERE id=?').bind(id).run();return json({ok:true})}
-    catch{return json({error:'conflict'},409)}
+    // Deleting a vendor removes its whole workspace (products, offers, requests, PI, chat, wishlist, KL). Accounts are never deleted: they must be removed or moved first.
+    const co=await db.prepare('SELECT name FROM companies WHERE id=?').bind(id).first();
+    if(typeof data.name!=='string'||data.name.trim()!==String(co?.name??'').trim())return json({error:'name_mismatch'},400);
+    if(await db.prepare('SELECT 1 AS ok FROM memberships WHERE company_id=?').bind(id).first())return json({error:'members'},409);
+    try{
+     const tripId='vd-'+id;
+     const have=new Set((await db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all()).results.map(r=>r.name));
+     const works='(SELECT id FROM sourcing_work WHERE trip_id=?1 OR company_id=?2)',rounds='(SELECT id FROM kl_rounds WHERE trip_id=?1)',pis='(SELECT id FROM pi_doc WHERE trip_id=?1 OR company_id=?2)';
+     const plan=[['pi_item','pi_id IN '+pis],['pi_audit','trip_id=?1'],['pi_doc','trip_id=?1 OR company_id=?2'],['kl_order_log','round_id IN '+rounds],['kl_orders','round_id IN '+rounds],['kl_rounds','trip_id=?1'],
+      ['chat_messages','trip_id=?1 OR company_id=?2'],['chat_reads','trip_id=?1'],['wishlist','trip_id=?1'],['wish_items','trip_id=?1'],['sourcing_delivery','work_id IN '+works],['sourcing_sales','work_id IN '+works],['sourcing_commercial','work_id IN '+works],['sourcing_company_cost','company_id=?2']];
+     const stmts=plan.filter(([t])=>have.has(t)).map(([t,w])=>db.prepare('DELETE FROM '+t+' WHERE '+w).bind(...(w.includes('?2')?[tripId,id]:[tripId])));
+     stmts.push(db.prepare('UPDATE sourcing_work SET source_id=NULL WHERE trip_id=?1 OR company_id=?2').bind(tripId,id),db.prepare('DELETE FROM sourcing_work WHERE trip_id=?1 OR company_id=?2').bind(tripId,id),
+      db.prepare('DELETE FROM trips WHERE id=?1').bind(tripId),db.prepare('DELETE FROM companies WHERE id=?1').bind(id));
+     await db.batch(stmts);
+     return json({ok:true});
+    }catch{return json({error:'conflict'},409)}
    }
    if(url.pathname==='/api/access/update'){
     const {role,companyId}=data;
