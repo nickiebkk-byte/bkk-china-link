@@ -16,9 +16,9 @@ function close(){document.getElementById('pdf-pick')?.remove();document.body.sty
 function shell(){
  const el=ui();
  el.innerHTML='<div class="pp-head"><b class="pp-title"></b><button type="button" data-pp="close" aria-label="Close">✕</button></div>'+
- '<div class="pp-bar"><button type="button" data-pp="prev">◀</button><span><input class="pp-no" type="number" min="1" value="1" inputmode="numeric"> / <span class="pp-total">–</span></span><button type="button" data-pp="next">▶</button><button type="button" data-pp="zout">−</button><button type="button" data-pp="zin">＋</button><button type="button" data-pp="crop" class="pp-croptog">✂ '+t('ลากกรอบ','框选','Select area')+'</button></div>'+
- '<div class="pp-scroll"><div class="pp-wrap"><canvas class="pp-canvas"></canvas><div class="pp-sel" hidden></div></div></div>'+
- '<div class="pp-foot"><div class="pp-hint"></div><div class="pp-tray"></div><div class="pp-actions"><button type="button" data-pp="add" class="primary">➕ '+t('เพิ่มรุ่นที่เลือก','添加所选型号','Add selected model')+'</button><button type="button" data-pp="send" class="pp-send">📨 '+t('ส่งเป็น Request','发送为询价','Send as request')+' (<span class="pp-n">0</span>)</button></div></div>';
+ '<div class="pp-bar"><button type="button" data-pp="prev">◀</button><span><input class="pp-no" type="number" min="1" value="1" inputmode="numeric"> / <span class="pp-total">–</span></span><button type="button" data-pp="next">▶</button><button type="button" data-pp="zout">−</button><span class="pp-zoom">100%</span><button type="button" data-pp="zin">＋</button><button type="button" data-pp="crop" class="pp-croptog">✂ '+t('ลากกรอบ','框选','Select area')+'</button><button type="button" data-pp="add" class="primary">➕ '+t('เพิ่มรุ่นที่เลือก','添加所选型号','Add selected model')+'</button><button type="button" data-pp="send" class="pp-send">📨 '+t('ส่งเป็น Request','发送为询价','Send as request')+' (<span class="pp-n">0</span>)</button></div>'+
+ '<div class="pp-sub"><div class="pp-hint"></div><div class="pp-tray"></div></div>'+
+ '<div class="pp-scroll"><div class="pp-wrap"><canvas class="pp-canvas"></canvas><div class="pp-sel" hidden></div></div></div>';
  el.querySelector('.pp-title').textContent=S.name;
 }
 async function draw(){
@@ -30,7 +30,7 @@ async function draw(){
  const ctx=cv.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,cv.width,cv.height);
  S.render?.cancel?.();S.render=page.render({canvasContext:ctx,viewport:page.getViewport({scale:fit*S.zoom*dpr})});
  try{await S.render.promise}catch{}
- $('.pp-no').value=S.page;$('.pp-total').textContent=S.doc.numPages;clearSel();
+ $('.pp-no').value=S.page;$('.pp-zoom').textContent=Math.round(S.zoom*100)+'%';$('.pp-total').textContent=S.doc.numPages;clearSel();
 }
 function clearSel(){S.rect=null;const s=$('.pp-sel');if(s)s.hidden=true;hint()}
 function hint(){$('.pp-hint').textContent=S.rect?t('ใช้กรอบที่ลากเป็นรูปของรุ่นนี้','将使用框选区域作为图片','The selected area will be the model photo'):t('ไม่ลากกรอบ = ใช้ทั้งหน้าเป็นรูป · กด ✂ เพื่อลากกรอบรอบรุ่นที่ต้องการ','不框选 = 使用整页；点 ✂ 框选所需型号','No area = whole page is used · tap ✂ to draw a box around the model')}
@@ -101,8 +101,8 @@ document.addEventListener('click',e=>{
  if(!S.doc)return;
  if(a==='prev'&&S.page>1){S.page--;draw()}
  else if(a==='next'&&S.page<S.doc.numPages){S.page++;draw()}
- else if(a==='zin'){S.zoom=Math.min(4,S.zoom+.5);draw()}
- else if(a==='zout'){S.zoom=Math.max(.5,S.zoom-.5);draw()}
+ else if(a==='zin'){S.zoom=Math.min(4,S.zoom<.5?Math.round((S.zoom+.1)*10)/10:S.zoom+.25);draw()}
+ else if(a==='zout'){S.zoom=Math.max(.1,S.zoom<=.5?Math.round((S.zoom-.1)*10)/10:S.zoom-.25);draw()}
  else if(a==='crop'){S.crop=!S.crop;b.classList.toggle('on',S.crop);$('.pp-wrap').style.touchAction=S.crop?'none':'auto';if(!S.crop)clearSel()}
  else if(a==='add')addPick();
  else if(a==='send')sendPicks();
