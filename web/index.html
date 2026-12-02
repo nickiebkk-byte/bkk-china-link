@@ -2692,7 +2692,7 @@ function workBatchForm(rows){
  const selected=rows.filter(row=>selectedWork.has(row.id));
  if(!rows.some(canSelectWork))return '';
  const ids=selected.length;
- if(!workIsBuyer())return '<div class="work-batch"><div class="buttons batch-row"><strong>'+t('เลือก '+ids+' รายการ','已选择 '+ids+' 项',ids+' selected')+'</strong><button type="button" class="imgbtn" data-work-delete aria-label="'+t('ลบที่เลือก','删除所选','Delete selected')+'" '+(!ids||workBatchBusy?'disabled':'')+'><img src="/login-assets/btn-delete.webp?v=1" alt=""></button></div></div>';
+ if(!workIsBuyer())return '<div class="work-batch"><div class="buttons batch-row"><strong>'+t('เลือก '+ids+' รายการ','已选择 '+ids+' 项',ids+' selected')+'</strong>'+(page==='field'?'<button type="button" class="cat-send" data-cat-offer '+(!ids||workBatchBusy?'disabled':'')+'>📤 '+t('ส่งเสนอ Offer','发送报价','Send as offer')+' ('+ids+')</button>':'')+'<button type="button" class="imgbtn" data-work-delete aria-label="'+t('ลบที่เลือก','删除所选','Delete selected')+'" '+(!ids||workBatchBusy?'disabled':'')+'><img src="/login-assets/btn-delete.webp?v=1" alt=""></button></div></div>';
  if(page==='field')return '<div class="work-batch"><div class="buttons batch-row"><strong>'+t('เลือก '+ids+' รายการ','已选择 '+ids+' 项',ids+' selected')+'</strong><button type="button" class="imgbtn" data-work-compare aria-label="'+t('เปรียบเทียบ','比较','Compare')+'" '+(ids<2?'disabled':'')+'><img src="/login-assets/btn-compare.webp?v=1" alt=""></button><button type="button" class="imgbtn" data-work-delete aria-label="'+t('ลบที่เลือก','删除所选','Delete selected')+'" '+(!ids||workBatchBusy?'disabled':'')+'><img src="/login-assets/btn-delete.webp?v=1" alt=""></button></div></div>';
  return '';
 }
@@ -2829,11 +2829,12 @@ document.addEventListener('click',async e=>{
  message(t('ส่งไป REQUEST แล้ว '+sent+' รายการ'+(bad?' · ไม่สำเร็จ '+bad:''),'已发送到询价 '+sent+' 项'+(bad?'，失败 '+bad+' 项':''),'Sent '+sent+' items to REQUEST'+(bad?' · '+bad+' failed':'')));
 });
 document.addEventListener('click',async e=>{
- const b=e.target.closest&&e.target.closest('[data-cat-offer]');if(!b||page!=='catalog'||b.disabled||workDemo||workIsBuyer())return;
- const rows=workItems.filter(r=>catSel.has(r.id)&&vOwn(r)&&r.status==='captured');
+ const b=e.target.closest&&e.target.closest('[data-cat-offer]');if(!b||(page!=='catalog'&&page!=='field')||b.disabled||workDemo||workIsBuyer())return;
+ const selSet=page==='catalog'?catSel:selectedWork;
+ const rows=workItems.filter(r=>selSet.has(r.id)&&vOwn(r)&&r.status==='captured');
  const ok=rows.filter(r=>r.has_photo&&positiveNum(r.details?.cny)&&positiveInt(r.details?.qty));
  const skipped=rows.length-ok.length;
- if(!ok.length){const m=t('ส่งไม่ได้: รายการที่เลือกต้องมีรูป FOB และจำนวนก่อน','无法发送：所选项目需先填写图片、FOB 和数量','Cannot send: selected items need a photo, FOB and quantity first.');message(m);alert(m);return}
+ if(!ok.length){const m=t('ส่งไม่ได้: ใช้ได้เฉพาะรายการที่ Vendor อัปโหลดเอง และต้องมีรูป FOB และจำนวนก่อน','无法发送：仅限供应商自己上传的项目，且需先填写图片、FOB 和数量','Cannot send: only your own uploaded items with a photo, FOB and quantity can be sent.');message(m);alert(m);return}
  if(!confirm(t('ส่งเสนอ Offer '+ok.length+' รายการให้ HomePro ? รายการจะย้ายจาก CATALOG ไปอยู่ที่ OFFERS','确认向采购方发送 '+ok.length+' 项报价？项目将从目录移到报价','Send '+ok.length+' items to HomePro as offers? They move from CATALOG to OFFERS.')))return;
  b.disabled=true;let sent=0,bad=0;
  const toData=blob=>new Promise((res,rej)=>{const f=new FileReader();f.onload=()=>res(f.result);f.onerror=rej;f.readAsDataURL(blob)});
