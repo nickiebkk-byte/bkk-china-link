@@ -1408,11 +1408,30 @@ async function saveAccepted(accepted,stay=false){
    if(!needVendor(accepted))return;
    if(draft.rows.length>1)draft.rows.forEach(r=>{r.multi=true});
    const btn=document.querySelector('[data-action=save]');if(btn)btn.disabled=true;
-   let done=0,lastErr='',lastTrip='';const failed=[];
+   let done=0,flowDone=0,lastErr='',lastTrip='';const failed=[];
    for(const r of accepted){
     if(!r.name){failed.push(r);continue}
     try{
      r.token??=uid();
+     if(r.src!=='upload'){
+      const ph=r.img?r.img:draft.photo?(r.multi?await cropProduct(draft.photo,r):draft.photo):undefined;
+      const fqty=positiveInt(r.pcs),fcny=positiveNum(r.cny);
+      if(!ph){failed.push(r);lastErr='invalid';continue}
+      if(!isHP()){
+       if(!fqty||!fcny){failed.push(r);lastErr='invalid';continue}
+       await postWork('',{id:r.token,kind:'offer',name:r.name,model:r.model,qty:fqty,cny:fcny,moq:positiveInt(r.moq)||undefined,other:r.other||undefined,photo:ph});
+      }else{
+       const nm=x=>String(x||'').trim().toLowerCase();
+       let cid=/^vd-/.test(curTrip())?curTrip().slice(3):'';
+       if(!cid){const k=nm(draft.vendor),c=(workCompanies||[]).find(c=>nm(c.name)===k)||(window.__vds||[]).find(v=>nm(v.name)===k);cid=c?String(c.id).replace(/^vd-/,''):''}
+       if(!cid)cid=String((await addVendorByName(String(draft.vendor||'').trim())).id).replace(/^vd-/,'');
+       if(curTrip()==='ALL'){try{localStorage.setItem('china-target-vd','vd-'+cid)}catch{}}
+       const body={id:r.token,kind:'request',companyId:cid,name:r.name,model:r.model||'',qty:fqty||undefined,cny:fcny||undefined,moq:positiveInt(r.moq)||undefined,other:r.other||undefined,shop:draft.shop||undefined,booth:draft.booth||undefined,vendor:draft.vendor||undefined,mc:r.mc||undefined,due:bangkokDate(Date.now()+7*86400000),photo:ph};
+       if(!(fqty&&fcny)){body.wish=true;body.wishMc=r.mc||undefined}
+       await postWork('',body);
+      }
+      done++;r.saved=true;flowDone++;continue;
+     }
      const saved=await postWork('',{id:r.token,kind:'field',name:r.name,model:r.model,qty:positiveInt(r.pcs),cny:positiveNum(r.cny),moq:positiveInt(r.moq)||undefined,mc:isHP()&&r.mc?r.mc:undefined,source:r.src==='upload'?'upload':undefined,file:r.src==='upload'?r.file:undefined,other:r.other||undefined,vendor:draft.vendor,shop:draft.shop,booth:draft.booth,photo:r.img?r.img:draft.photo?(r.multi?await cropProduct(draft.photo,r):draft.photo):undefined,card:draft.card||undefined,cardNote:draft.card?draft.cardNote||undefined:undefined});
      done++;r.saved=true;if(saved?.trip)lastTrip=saved.trip;
     }catch(error){failed.push(r);lastErr=error.message;if(error.message==='conflict'){r.saved=true}}
@@ -1420,8 +1439,8 @@ async function saveAccepted(accepted,stay=false){
    if(done&&(draft.vendor||draft.shop||draft.booth)){const rec=read('ys-recent',{});rec[(draft.vendor||draft.shop||'').trim()]={shop:draft.shop,booth:draft.booth};persist('ys-recent',rec)}
    draft.rows=draft.rows.filter(r=>!r.saved);selected=-1;placing=false;storeDraft();
    if(done&&lastTrip&&isHP()&&window.__enterVd&&curTrip()!==lastTrip&&curTrip()!=='ALL'){try{sessionStorage.setItem('china-after','catalog')}catch{}window.__enterVd(lastTrip);return}
-   if(done&&!stay){page=accepted.some(r=>r.src==='upload')?'catalog':'field';catSel.clear();fieldSrc='field';fieldStat='';workPageNo=1;selectedWork.clear();exportSel.clear();workFilter='all';workCompanyFilter='';workMonthFilter='';await fetchWork('field');if(page==='catalog')render()}else{render();if(done)fetchWork('field')}
-   message(done?t('บันทึกลงรายการสินค้าแล้ว '+done+' รายการ'+(failed.length?' · ไม่สำเร็จ '+failed.length+' (ชื่อสินค้าว่างหรือส่งไม่ได้)':''),'已保存到商品清单 '+done+' 项'+(failed.length?'，失败 '+failed.length+' 项':''),'Saved '+done+' items to the product list.'+(failed.length?' '+failed.length+' failed.':'')):t('บันทึกไม่สำเร็จ ตรวจชื่อสินค้าและการเชื่อมต่อ','保存失败，请检查商品名称和网络','Could not save. Check product names and your connection.')+(lastErr?' ['+lastErr+']':''));
+   if(done&&!stay){page=accepted.some(r=>r.src==='upload')?'catalog':isHP()?'request':'offer';catSel.clear();fieldSrc='field';fieldStat='';workPageNo=1;selectedWork.clear();exportSel.clear();workFilter='all';workCompanyFilter='';workMonthFilter='';await fetchWork(page==='catalog'?'field':page);if(page==='catalog')render()}else{render();if(done)fetchWork(flowDone?(isHP()?'request':'offer'):'field')}
+   message(done&&flowDone===done?t('ส่งไป '+(isHP()?'REQUEST':'OFFERS')+' แล้ว '+done+' รายการ'+(failed.length?' · ไม่สำเร็จ '+failed.length+' (ต้องมีรูป ชื่อ'+(isHP()?'':' FOB จำนวน')+')':''),'已发送 '+done+' 项','Sent '+done+' items'):done?t('บันทึกลงรายการสินค้าแล้ว '+done+' รายการ'+(failed.length?' · ไม่สำเร็จ '+failed.length+' (ชื่อสินค้าว่างหรือส่งไม่ได้)':''),'已保存到商品清单 '+done+' 项'+(failed.length?'，失败 '+failed.length+' 项':''),'Saved '+done+' items to the product list.'+(failed.length?' '+failed.length+' failed.':'')):t('บันทึกไม่สำเร็จ ตรวจชื่อสินค้าและการเชื่อมต่อ','保存失败，请检查商品名称和网络','Could not save. Check product names and your connection.')+(lastErr?' ['+lastErr+']':''));
 }
 function add(raw={}){const r=sanitize(raw);r.manual=true;draft.rows.push(r);selected=draft.rows.length-1;storeDraft();render()}
 function startPhoto(photo,rows=[]){
@@ -1567,7 +1586,7 @@ document.addEventListener('click',async e=>{
  message('');
  if(el.id==='account-menu'||el.dataset.settings){accountOpen=true;render();return}
  if(el.dataset.pi){location.href='/pi';return}
- if(el.dataset.page){accountOpen=false;comparing=false;page=el.dataset.page;if(page==='catalog'){catSel.clear();selectedWork.clear();await fetchWork('field');render();loadPdfFiles();return}if(Object.hasOwn(workMenus,page)){workPageNo=1;fieldSrc='field';fieldStat='';selectedWork.clear();exportSel.clear();workFilter='all';workCompanyFilter='';workMonthFilter='';await fetchWork(page)}else if((page==='commercial'||page==='dashboard')&&!isOfflineBuild)await loadCommercialPage(page);else if(page==='wishlist')await loadWishlist();else if(page==='market')await loadMarketWork();else if(Object.hasOwn(lifecycleMenus,page))await loadLifecycle(page);else render();return}
+ if(el.dataset.page){accountOpen=false;comparing=false;page=el.dataset.page;if(page==='field'){selectedWork.clear();exportSel.clear();await fetchOrdered();return}if(page==='catalog'){catSel.clear();selectedWork.clear();await fetchWork('field');render();loadPdfFiles();return}if(Object.hasOwn(workMenus,page)){workPageNo=1;fieldSrc='field';fieldStat='';selectedWork.clear();exportSel.clear();workFilter='all';workCompanyFilter='';workMonthFilter='';await fetchWork(page)}else if((page==='commercial'||page==='dashboard')&&!isOfflineBuild)await loadCommercialPage(page);else if(page==='wishlist')await loadWishlist();else if(page==='market')await loadMarketWork();else if(Object.hasOwn(lifecycleMenus,page))await loadLifecycle(page);else render();return}
  if(el.dataset.plan){draft.planId=el.dataset.plan;storeDraft();page='scan';render();return}
  if(el.dataset.row!=null){selected=Number(el.dataset.row);placing=false;render();return}
  if(el.dataset.report){
@@ -2491,7 +2510,7 @@ document.addEventListener('click',event=>{
 });
 
 const workMenus={
- field:['รายการสินค้า','商品清单','Product list'],
+ field:['ยืนยันการสั่ง','确认订购','Order confirmed'],
  offer:['ข้อเสนอจาก Vendor','供应商报价','Vendor offers'],
  request:['ขอให้ Vendor หาสินค้า','委托找货','Sourcing requests']
 };
@@ -2676,7 +2695,7 @@ function workDetail(row,now,hidePhoto=false){
 const workFind=fn=>workItems.find(fn)??workExtra.find(fn);
 const workMonthOf=r=>{const d=new Date(r.created??r.touched);return Number.isNaN(+d)?'':d.toISOString().slice(0,7)};
 const workExtraRows=kind=>workExtra.filter(r=>r.kind===kind&&(!workCompanyFilter||r.company_id===workCompanyFilter)&&(!workMonthFilter||workMonthOf(r)===workMonthFilter));
-const workCompanyRows=()=>workItems.filter(r=>(!workCompanyFilter||r.company_id===workCompanyFilter)&&(!workMonthFilter||workMonthOf(r)===workMonthFilter));
+const workCompanyRows=()=>workItems.filter(r=>!(['request','offer'].includes(page)&&r.details?.stage==='done')&&(!workCompanyFilter||r.company_id===workCompanyFilter)&&(!workMonthFilter||workMonthOf(r)===workMonthFilter));
 function canDecideWork(row,action){
  if(action==='cancel')return ['buyer','vendor'].includes(row.status);
  if(row.status!=='buyer')return false;
@@ -3016,7 +3035,23 @@ function fieldSrcList(rows,now){
  if(!rs.length)return '<section class="card"><p>'+t('ไม่มีรายการในตัวกรองนี้','此筛选条件下没有记录','No items match this filter.')+'</p></section>';
  return fieldSrc==='field'?workflowItemList(rs,now):workflowItemList(rs,now,{as:fieldSrc,pag:true,sel:true});
 }
+let ordRows=[],ordBusy=false,ordError='';
+async function fetchOrdered(){
+ ordBusy=true;ordError='';render();
+ try{
+  const rs=await Promise.all(['request','offer'].map(k=>fetch('/api/work?kind='+k,{cache:'no-store'}).then(r=>{if(!r.ok)throw Error();return r.json()})));
+  ordRows=noCardOnly(rs.flatMap(d=>d.items||[])).filter(r=>r.details?.stage==='done').sort((a,b)=>(b.touched||0)-(a.touched||0));
+ }catch{ordError=t('โหลดรายการไม่ได้ กรุณารีเฟรช','无法加载，请刷新','Could not load items. Refresh to try again.')}
+ finally{ordBusy=false;if(page==='field')render()}
+}
+function orderedPage(){
+ if(ordBusy)return '<section class="card"><p>'+t('กำลังโหลด…','加载中…','Loading…')+'</p></section>';
+ if(ordError)return '<section class="card"><p>'+esc(ordError)+'</p></section>';
+ const rows=ordRows.filter(r=>!workCompanyFilter||r.company_id===workCompanyFilter);
+ return '<section class="card"><b>'+rows.length+' '+t('รายการที่ยืนยันการสั่งแล้ว','项已确认订购','confirmed orders')+'</b></section>'+(rows.length?workflowItemList(rows,Date.now(),{ck:()=>'<span></span>'}):'<section class="card"><p class="muted">'+t('ยังไม่มีรายการที่ยืนยันการสั่ง — รายการจะมาอยู่ที่นี่เมื่อ HomePro และ Vendor กด Approve ครบทั้งสองฝั่ง','暂无已确认订购的项目 — 双方都 Approve 后会出现在这里','No confirmed orders yet — items appear here once HomePro and the vendor have both approved.')+'</p></section>');
+}
 function workflowPage(){
+ if(page==='field')return orderedPage();
  const now=Date.now(), myStatus=workIsBuyer()?'buyer':'vendor';
  const companyRows=workCompanyRows();
  const counters={all:companyRows.length,mine:companyRows.filter(r=>r.status===myStatus||(workIsBuyer()&&r.status==='captured')).length,late:companyRows.filter(r=>overdueWork(r,now)).length};
@@ -3240,7 +3275,7 @@ document.addEventListener('click',async event=>{
    if(next)row.details[key]=true;else delete row.details[key];
    const open=new Set([...document.querySelectorAll('.work-model[open] .work-reference')].map(e=>e.textContent));
    render();document.querySelectorAll('.work-model').forEach(m=>{if(open.has(m.querySelector('.work-reference')?.textContent))m.open=true});
-   if(row.details.hpApproved&&row.details.vdApproved)message(t('สรุปสั่งมาขายแล้ว · ไปอยู่ที่ Dashboard','已确认订购销售 · 已进入 Dashboard','Confirmed to order and sell · shown on Dashboard'));
+   if(row.details.hpApproved&&row.details.vdApproved)message(t('ยืนยันการสั่งแล้ว · ไปอยู่ที่เมนูยืนยันการสั่ง','已确认订购销售 · 已进入 Dashboard','Confirmed to order and sell · shown on Dashboard'));
   }catch(error){const m=workErrorLabel(error);message(m);if(['final_missing','sale_missing'].includes(error.message))alert(m)}
   return;
  }
