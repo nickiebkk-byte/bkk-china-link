@@ -61,6 +61,19 @@ function addPick(){
 }
 function sendPicks(){
  if(!S.picks.length){message(t('ยังไม่ได้เลือกรุ่น กด “เพิ่มรุ่นที่เลือก” ก่อน','还没有选择型号','No models picked yet'));return}
+ if(!workIsBuyer()){
+  if(!confirm(t('เก็บ '+S.picks.length+' รุ่นเข้า CATALOG ของคุณ ? จากนั้นเลือกแล้วกด “ส่งเสนอ Offer” ได้','将 '+S.picks.length+' 个型号存入您的 CATALOG？之后可选择并发送报价','Save '+S.picks.length+' models to your CATALOG? You can then select them and send as offers.')))return;
+  const btn=$('[data-pp=send]');btn.disabled=true;let ok=0,bad=0;const left=[];
+  (async()=>{
+   for(const p of S.picks){
+    try{await postWork('',{id:crypto.randomUUID(),kind:'field',name:p.name,model:p.model,qty:p.qty||undefined,source:'upload',file:S.name,photo:p.photo});ok++}catch{bad++;left.push(p)}
+   }
+   S.picks=left;tray();btn.disabled=false;
+   message(t('เก็บเข้า CATALOG แล้ว '+ok+' รุ่น'+(bad?' · ไม่สำเร็จ '+bad:''),'已存入 CATALOG '+ok+' 个型号'+(bad?'，失败 '+bad:''),'Saved '+ok+' models to CATALOG'+(bad?' · '+bad+' failed':'')));
+   if(typeof fetchWork==='function')fetchWork('field').then(()=>{if(page==='catalog')render()});
+  })();
+  return;
+ }
  const v=vendorsNow(),due=new Date(Date.now()+7*86400000+7*3600000).toISOString().slice(0,10);
  ask((v.fixed?'<p><b>Vendor:</b> '+esc(v.list[0]?.name||'')+'</p><input type="hidden" name="vd" value="'+esc(v.cur)+'">':'<label>Vendor<select name="vd" required><option value="">'+t('— เลือก Vendor —','— 选择供应商 —','— Select vendor —')+'</option>'+v.list.map(x=>'<option value="'+esc(x.id)+'" '+(x.id===v.cur?'selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select></label>')+
   '<p class="muted">'+t('เก็บเข้า CATALOG ก่อน แล้วกด “ยืนยันส่ง Vendor” ในหน้า CATALOG เพื่อส่งไป REQUEST','先存入 CATALOG，再在 CATALOG 点“确认发给供应商”发送到询价','Saved to CATALOG first; press “Confirm send to vendor” there to send it to REQUEST')+' · '+S.picks.length+' '+t('รุ่น','个型号','models')+'</p>',async f=>{
