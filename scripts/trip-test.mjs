@@ -55,7 +55,7 @@ ok('HomePro saves into a vendor workspace',ra.status===200&&rb.status===200);
 let l=(await call(boss,'GET','/api/work?kind=field',null,A)).data.items;ok('workspace A shows only A data',l.length===1&&l[0].details.name==='Alpha item');
 l=(await call(boss,'GET','/api/work?kind=field',null,B)).data.items;ok('workspace B shows only B data',l.length===1&&l[0].details.name==='Beta item');
 l=(await call(boss,'GET','/api/work?kind=field',null,'ALL')).data.items;ok('ALL shows both vendors combined',l.length===2);
-r=await call(hp2,'POST','/api/work',{kind:'field',id:id(),name:'x',model:'x',cny:1,companyId:cos['Alpha Home Co']},'ALL');ok('ALL is read-only for non-admin HomePro (write → 403)',r.status===403&&r.data.error==='all_readonly');
+r=await call(hp2,'POST','/api/work',{kind:'field',id:id(),name:'x',model:'x',cny:1,companyId:cos['Alpha Home Co']},'ALL');ok('ALL: non-admin HomePro may write but a new row needs a target vendor (409)',r.status===409&&r.data.error==='pick_vendor');
 r=await call(boss,'POST','/api/work',{kind:'field',id:id(),name:'x',model:'x',cny:1,companyId:cos['Alpha Home Co']},'ALL');ok('admin in ALL must name a vendor to create (409)',r.status===409&&r.data.error==='pick_vendor');
 const upId=id();r=await call(boss,'POST','/api/work',{kind:'field',id:upId,name:'Catalog item',source:'upload',file:'c.pdf',vendor:'Brand New Vendor Co'},'ALL');ok('admin uploads with a typed NEW vendor from ALL (no target needed)',r.status===200&&/^vd-/.test(r.data.trip));
 const nvTrip=r.data.trip;r=await call(boss,'GET','/api/trips');ok('the new vendor appears in the vendor list',r.data.trips.some(x=>x.id===nvTrip&&x.name==='Brand New Vendor Co'));

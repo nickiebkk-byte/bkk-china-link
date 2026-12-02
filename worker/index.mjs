@@ -87,7 +87,7 @@ export default {
     const found=await resolveTrip({request,db,member,owner,env});
     if(found.trip?.all&&!(request.method==='GET'&&(url.pathname==='/api/commercial'||(url.pathname.startsWith('/api/work')&&url.pathname!=='/api/work/rates')||url.pathname==='/api/files'||url.pathname==='/api/files/get'||url.pathname==='/api/files/thumb'||url.pathname==='/api/delivery'||url.pathname==='/api/sales'||url.pathname==='/api/wishlist'||url.pathname==='/api/wishlist/items'||url.pathname==='/api/wishlist/photo'))){
      // Admin (owner) may change anything from the ALL view: an existing row/file keeps its own vendor, a new one goes to the vendor named in X-Vd.
-     if(!owner||request.method==='GET')return json({error:'all_readonly'},403);
+     if(!(owner||member.role==='homepro')||request.method==='GET')return json({error:'all_readonly'},403);
      let tid=null;
      try{const d=await request.clone().json();const rid=typeof d?.id==='string'?d.id:'';if(rid){tid=(await db.prepare('SELECT trip_id FROM sourcing_work WHERE id=?').bind(rid).first())?.trip_id||null;if(!tid){try{tid=(await db.prepare('SELECT trip_id FROM stored_file WHERE id=?').bind(rid).first())?.trip_id||null}catch{}}}}catch{}
      tid=tid||request.headers.get('X-Vd');
