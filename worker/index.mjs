@@ -14,6 +14,7 @@ const html = __HTML_ASSET__;
 const piHtml = __PI_HTML_ASSET__;
 const chatJs = __CHAT_JS_ASSET__;
 const uploadJs = __UPLOAD_JS_ASSET__;
+const pickJs = __PDFPICK_JS_ASSET__;
 const artwork = __ARTWORK_ASSETS__;
 const vendorLibs = __VENDOR_ASSETS__;
 const vendorWasm = __VENDOR_WASM__;
@@ -33,6 +34,7 @@ export default {
  async fetch(request, env){
   const url = new URL(request.url);
   if(url.pathname==='/'&&request.method==='GET')return new Response(html,{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-cache'}});
+  if(url.pathname==='/pdfpick.js'&&request.method==='GET')return new Response(pickJs,{headers:{'Content-Type':'application/javascript; charset=utf-8','Cache-Control':'no-cache'}});
   if(url.pathname==='/upload.js'&&request.method==='GET')return new Response(uploadJs,{headers:{'Content-Type':'application/javascript; charset=utf-8','Cache-Control':'no-cache'}});
   if(url.pathname==='/chat.js'&&request.method==='GET')return new Response(chatJs,{headers:{'Content-Type':'application/javascript; charset=utf-8','Cache-Control':'no-cache'}});
   const vendorWasmName=/^\/vendor\/([a-z0-9_]+\.wasm)$/.exec(url.pathname)?.[1];

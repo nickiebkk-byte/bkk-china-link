@@ -1,6 +1,6 @@
 import {readFile,mkdir,writeFile,readdir} from 'node:fs/promises';
-const paths=['worker/index.mjs','web/index.html','web/sample.jpg','worker/offers.mjs','worker/workflow.mjs','worker/lifecycle.mjs','worker/commercial.mjs','web/artwork/index.json','worker/auth.mjs','worker/ocr.mjs','worker/trips.mjs','worker/notify.mjs','worker/kl.mjs','worker/wishlist.mjs','worker/pi.mjs','web/pi.html','worker/chat.mjs','web/chat.js','web/upload.js','worker/files.mjs'];
-const [worker,html,sample,offers,workflow,lifecycle,commercial,index,auth,ocr,trips,notify,kl,wish,pi,piPage,chat,chatJs,uploadJs,files]=await Promise.all(paths.map(path=>readFile(path)));
+const paths=['worker/index.mjs','web/index.html','web/sample.jpg','worker/offers.mjs','worker/workflow.mjs','worker/lifecycle.mjs','worker/commercial.mjs','web/artwork/index.json','worker/auth.mjs','worker/ocr.mjs','worker/trips.mjs','worker/notify.mjs','worker/kl.mjs','worker/wishlist.mjs','worker/pi.mjs','web/pi.html','worker/chat.mjs','web/chat.js','web/upload.js','worker/files.mjs','web/pdfpick.js'];
+const [worker,html,sample,offers,workflow,lifecycle,commercial,index,auth,ocr,trips,notify,kl,wish,pi,piPage,chat,chatJs,uploadJs,files,pickJs]=await Promise.all(paths.map(path=>readFile(path)));
 const artwork=Object.fromEntries(await Promise.all(JSON.parse(index).map(async item=>[
  item.key,{bytes:(await readFile('web/artwork/'+item.key+'.webp')).toString('base64'),reference:item.category==='Reference'}
 ])));
@@ -23,6 +23,7 @@ await writeFile('dist/server/index.js',worker.toString()
  .replace('/*__FILES_API__*/',()=>files.toString())
  .replace('__CHAT_JS_ASSET__',()=>JSON.stringify(chatJs.toString()))
  .replace('__UPLOAD_JS_ASSET__',()=>JSON.stringify(uploadJs.toString()))
+ .replace('__PDFPICK_JS_ASSET__',()=>JSON.stringify(pickJs.toString()))
  .replace('__PI_HTML_ASSET__',()=>JSON.stringify(piPage.toString()))
  .replace('/*__TRIPS_API__*/',()=>trips.toString()+'\n'+notify.toString())
  .replace('__HTML_ASSET__',()=>JSON.stringify(html.toString()))
