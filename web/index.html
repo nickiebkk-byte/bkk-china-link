@@ -2789,17 +2789,17 @@ document.addEventListener('click',async e=>{
  const nm=x=>String(x||'').trim().toLowerCase(),byName=n=>{n=nm(n);if(!n)return '';const c=workCompanies.find(c=>nm(c.name)===n);if(c)return c.id;const v=(window.__vds||[]).find(v=>nm(v.name)===n);return v?String(v.id).replace(/^vd-/,''):''};
  const cidOf=r=>r.company_id||byName(r.details?.vendor)||(/^vd-/.test(curTrip())?curTrip().slice(3):'');
  const pend=rows.filter(r=>r.kind==='field'&&r.status==='captured'&&!r.source_id&&!workItems.some(c=>c.source_id===r.id));
- const ok=pend.filter(r=>cidOf(r)&&r.has_photo);
+ const ok=pend.filter(r=>(cidOf(r)||String(r.details?.vendor||'').trim())&&r.has_photo);
  const skipped=pend.length-ok.length;
  if(!ok.length){const m=t('ส่งไม่ได้: รายการที่เลือกต้องมีรูปและชื่อ Vendor ที่ตรงกับ Vendor ในระบบ','无法发送：所选项目需要有图片，且供应商名称需与系统一致','Cannot send: selected items need a photo and a vendor name matching a vendor in the system.');message(m);alert(m);return}
  const names=[...new Set(ok.map(r=>r.company||r.details?.vendor||(window.__vds||[]).find(v=>v.id===curTrip())?.name||''))].filter(Boolean).join(', ');
  if(!confirm(t('ยืนยันส่ง '+ok.length+' รายการไป REQUEST ให้ '+names+' ? Vendor จะเห็นเฉพาะรูป ชื่อ รุ่น และจำนวน','确认将 '+ok.length+' 项发送到询价并通知 '+names+'？供应商只能看到图片、名称、型号和数量','Send '+ok.length+' items to REQUEST for '+names+'? The vendor only sees photo, name, model and quantity.')))return;
- b.disabled=true;let sent=0,bad=0;const due=bangkokDate(Date.now()+7*86400000);let prevTgt=null;try{prevTgt=localStorage.getItem('china-target-vd')}catch{}
+ b.disabled=true;const vcache={};let sent=0,bad=0;const due=bangkokDate(Date.now()+7*86400000);let prevTgt=null;try{prevTgt=localStorage.getItem('china-target-vd')}catch{}
  const toData=blob=>new Promise((res,rej)=>{const f=new FileReader();f.onload=()=>res(f.result);f.onerror=rej;f.readAsDataURL(blob)});
  for(const r of ok){
   try{
    const pr=await fetch('/api/work/photo?id='+encodeURIComponent(r.id));if(!pr.ok)throw Error();const photo=await toData(await pr.blob());
-   const cid=cidOf(r);if(curTrip()==='ALL'){try{localStorage.setItem('china-target-vd','vd-'+cid)}catch{}}
+   let cid=cidOf(r);if(!cid){const k=nm(r.details?.vendor);if(!vcache[k])vcache[k]=String((await addVendorByName(String(r.details.vendor).trim())).id).replace(/^vd-/,'');cid=vcache[k]}if(curTrip()==='ALL'){try{localStorage.setItem('china-target-vd','vd-'+cid)}catch{}}
    const d=r.details||{};
    await postWork('',{id:crypto.randomUUID(),kind:'request',companyId:cid,name:d.name,model:d.model||'',qty:positiveInt(d.qty)||undefined,wish:true,due,photo});
    await postWork('/action',{id:r.id,action:'delete'});sent++;
