@@ -16,8 +16,13 @@ async function filesAPI({request,url,db,member,userId,json,trip,owner=false}){
  const scope=(buyer?'':' AND f.company_id=?');
  const fileOf=id=>db.prepare('SELECT f.* FROM stored_file f WHERE f.id=? AND (?=\'ALL\' OR f.trip_id=?)'+scope).bind(id,trip.id,trip.id,...(buyer?[]:[company])).first();
  if(request.method==='GET'&&url.pathname==='/api/files'){
-  const {results}=await db.prepare('SELECT f.id,f.name,f.size,f.created,f.author_id,f.company_id,c.name AS company FROM stored_file f LEFT JOIN companies c ON c.id=f.company_id WHERE f.done=1 AND (?=\'ALL\' OR f.trip_id=?)'+scope+' ORDER BY f.created DESC').bind(trip.id,trip.id,...(buyer?[]:[company])).all();
-  return json({files:(results??[]).map(f=>({id:f.id,name:f.name,size:f.size,created:f.created,company:f.company||'',can_delete:all?owner:(buyer||f.author_id===userId)})),max:FILE_MAX,chunk:FILE_CHUNK_RAW});
+  const {results}=await db.prepare('SELECT f.id,f.name,f.size,f.created,f.author_id,f.company_id,c.name AS company,EXISTS(SELECT 1 FROM stored_chunk k WHERE k.file_id=f.id AND k.n=-1) AS thumb FROM stored_file f LEFT JOIN companies c ON c.id=f.company_id WHERE f.done=1 AND (?=\'ALL\' OR f.trip_id=?)'+scope+' ORDER BY f.created DESC').bind(trip.id,trip.id,...(buyer?[]:[company])).all();
+  return json({files:(results??[]).map(f=>({id:f.id,name:f.name,size:f.size,created:f.created,company:f.company||'',thumb:Boolean(f.thumb),can_delete:all?owner:(buyer||f.author_id===userId)})),max:FILE_MAX,chunk:FILE_CHUNK_RAW});
+ }
+ if(request.method==='GET'&&url.pathname==='/api/files/thumb'){
+  const f=await fileOf(url.searchParams.get('id')??'');if(!f||!f.done)return json({error:'not_found'},404);
+  const row=await db.prepare('SELECT data FROM stored_chunk WHERE file_id=? AND n=-1').bind(f.id).first();if(!row)return json({error:'not_found'},404);
+  return new Response(Uint8Array.from(atob(row.data),c=>c.charCodeAt(0)),{headers:{'Content-Type':'image/jpeg','Cache-Control':'private, max-age=86400','X-Content-Type-Options':'nosniff'}});
  }
  if(request.method==='GET'&&url.pathname==='/api/files/get'){
   const f=await fileOf(url.searchParams.get('id')??'');
@@ -56,9 +61,16 @@ async function filesAPI({request,url,db,member,userId,json,trip,owner=false}){
   await db.prepare('INSERT OR REPLACE INTO stored_chunk (file_id,n,data) VALUES (?,?,?)').bind(f.id,n,data.data).run();
   return json({ok:true});
  }
+ if(url.pathname==='/api/files/thumb'){
+  const f=await fileOf(data.id);if(!f||!f.done&&f.author_id!==userId)return json({error:'not_found'},404);
+  if(!(buyer||f.author_id===userId))return json({error:'forbidden'},403);
+  if(typeof data.data!=='string'||data.data.length>400000||!/^[A-Za-z0-9+/]+={0,2}$/.test(data.data)||!atob(data.data.slice(0,8)).startsWith('\xff\xd8'))return json({error:'invalid'},400);
+  await db.prepare('INSERT OR REPLACE INTO stored_chunk (file_id,n,data) VALUES (?,-1,?)').bind(f.id,data.data).run();
+  return json({ok:true});
+ }
  if(url.pathname==='/api/files/finish'){
   const f=await own(data.id);if(!f)return json({error:'not_found'},404);
-  const have=await db.prepare('SELECT COUNT(*) AS c FROM stored_chunk WHERE file_id=?').bind(f.id).first();
+  const have=await db.prepare('SELECT COUNT(*) AS c FROM stored_chunk WHERE file_id=? AND n>=0').bind(f.id).first();
   if(Number(have?.c)!==f.chunks)return json({error:'incomplete'},409);
   await db.prepare('UPDATE stored_file SET done=1 WHERE id=?').bind(f.id).run();
   return json({ok:true});

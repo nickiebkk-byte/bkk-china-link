@@ -85,6 +85,13 @@ function bindSel(){
   if(w<20||h<20){clearSel();return}S.rect={x,y,w,h};hint()};
  wrap.addEventListener('pointerup',end);wrap.addEventListener('pointercancel',()=>{st=null});
 }
+window.pdfThumb=async data=>{
+ const m=await pdfjs(),doc=await m.getDocument({data,wasmUrl:'/vendor/'}).promise;
+ try{const page=await doc.getPage(1),b=page.getViewport({scale:1}),vp=page.getViewport({scale:400/b.width}),cv=document.createElement('canvas');cv.width=Math.round(vp.width);cv.height=Math.round(vp.height);
+  const ctx=cv.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,cv.width,cv.height);await page.render({canvasContext:ctx,viewport:vp}).promise;
+  let q=.8,d=cv.toDataURL('image/jpeg',q);while(d.length>280000&&q>.3){q-=.1;d=cv.toDataURL('image/jpeg',q)}
+  return d.split(',')[1]}finally{doc.destroy?.()}
+};
 window.openPdfPicker=async(id,name)=>{
  S={id,name,page:1,zoom:1,picks:[],rect:null,crop:false,doc:null};shell();$('.pp-hint').textContent=t('กำลังโหลดไฟล์…','正在加载文件…','Loading file…');
  try{
