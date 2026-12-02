@@ -1213,13 +1213,11 @@ html[lang=en] body{text-transform:uppercase}html[lang=en] input,html[lang=en] te
 .rev-n{position:absolute;top:-6px;right:12px;z-index:0;font-style:italic;font-weight:900;font-size:clamp(3rem,13cqw,5.2rem);line-height:1;color:rgba(11,26,92,.09);pointer-events:none;user-select:none;transition:color .25s}
 .rev-row.reached .rev-n{color:rgba(11,26,92,.34)}
 .rev-row.rev-vd .rev-n{color:rgba(255,255,255,.12)}.rev-row.rev-vd.reached .rev-n{color:rgba(255,255,255,.38)}
-html .rev-row.need{background:#D8F43D!important;border-color:#b9d61a!important;box-shadow:0 0 0 2px #b9d61a,0 12px 24px -10px rgba(120,150,0,.6)!important}
-html .rev-row.need>strong,html .rev-row.need .rev-note,html .rev-row.need .rev-grid small,html .rev-row.need .rev-grid span{color:#0b1a5c!important}
-html .rev-row.need .rev-n{color:rgba(60,90,0,.2)}html .rev-row.need.reached .rev-n{color:rgba(60,90,0,.42)}
-html .rev-row.need .rev-grid>div{background:rgba(255,255,255,.6)!important}
-html .rev-row.need .rev-grid input:not(:disabled){background:#fff!important;color:#0b1a5c;box-shadow:0 0 0 2px #0b1a5c}
-.rev-warn{background:#D8F43D;color:#0b1a5c;border-radius:12px;padding:8px 12px;font-size:.82rem;line-height:1.35;box-shadow:0 0 0 2px #b9d61a;animation:revpulse 1.8s ease-in-out infinite}
-@keyframes revpulse{50%{box-shadow:0 0 0 5px rgba(185,214,26,.45)}}
+html .rev-row.need{border:3px solid #FFD60A!important;box-shadow:0 0 0 3px rgba(255,214,10,.45),0 12px 24px -10px rgba(11,26,92,.35)!important}
+html .rev-row.need .rev-n{animation:revbounce 1s ease-in-out infinite}
+@keyframes revbounce{0%,100%{transform:translateY(0)}50%{transform:translateY(10px)}}
+@media(prefers-reduced-motion:reduce){html .rev-row.need .rev-n{animation:none}}
+.rev-warn{background:#fff;color:#0b1a5c;border:3px solid #FFD60A;border-radius:12px;padding:8px 12px;font-size:.82rem;line-height:1.35}
 </style>
 <header><strong class="brand" aria-label="BKK CHINA LINK"><img class="brand-logo" alt="BKK CHINA LINK" src="/login-assets/wordmark.webp?v=3"></strong><nav id="nav"></nav><button id="account-menu" class="account-top" hidden></button><select id="lang" aria-label="Language / ภาษา / 语言"><option value="th" lang="th">ไทย</option><option value="en" lang="en">English</option><option value="zh" lang="zh-Hans">中文</option></select></header>
 <main><div class="account-wrap"><section class="card account" id="account" aria-live="polite">กำลังตรวจสอบบัญชี… / Checking your account… / 正在检查账户…</section></div><div id="workspace" hidden><div class="hero"><div class="hero-head"><img id="hero-icon" class="hero-icon" alt="" hidden><div class="hero-text"><h1 id="title"></h1><p id="subtitle"></p></div></div></div><div id="pend-bar" hidden></div><div id="app"></div><div id="status" role="status"></div></div></main>
