@@ -525,6 +525,26 @@ html .hero{background:radial-gradient(120% 110% at 20% 0%,#ffffff 0%,#e4efff 45%
 .pltx{display:flex;flex-direction:column;gap:1px;min-width:0}.pltx b{font-size:19px;font-weight:900;line-height:1.2}.pltx small{font-size:12.5px;font-weight:500;opacity:.85;line-height:1.35}
 .pl-h .pltx{flex:1}.pl-h .pltx small{color:#fff}
 .plwrap{position:relative}.plwrap .plrow{padding-right:52px}.pldel{position:absolute;right:10px;top:10px;width:34px;height:34px;border-radius:10px;border:1px solid #e3b7b7;background:#fff;color:#b3261e;font-size:16px;line-height:1;cursor:pointer;box-shadow:0 3px 8px -3px rgba(150,30,30,.4)}.pldel:hover{background:#fdeeee}
+
+/* PI list card layout (colours of .plrow unchanged) */
+html .plrow{display:flex;flex-direction:column;align-items:stretch;gap:4px;padding:16px 18px 14px;text-align:left}
+html .plwrap .plrow{padding-right:18px}
+.pl-top{display:flex;align-items:center;gap:10px;min-height:34px}
+.pl-doc{width:26px;height:26px;flex:none;color:#0B1A5C}
+.pl-sep{display:inline-block;width:1.5px;height:24px;background:rgba(11,26,92,.28);flex:none}.pl-sep.v{height:46px}
+.pl-no{font-size:20px;font-weight:800;color:#2F5BFF;letter-spacing:.2px;flex:1;min-width:0}
+.pl-chip{font-size:14px;font-weight:800;padding:6px 14px;border-radius:999px;background:#fff;color:#1a56db;white-space:nowrap;margin-right:44px}
+.plrow.st-draft .pl-chip{background:#FDE9A8;color:#8a5a00}.plrow.st-vendor .pl-chip{background:#E3EEFF;color:#1a56db}.plrow.st-review .pl-chip{background:#D6E8FF;color:#1a56db}.plrow.st-approved .pl-chip{background:#DDF6B8;color:#2f6b00}
+.plrow:not(.plwrap .plrow) .pl-chip{margin-right:0}
+.pl-title{display:block;font-size:26px;line-height:1.2;font-weight:800;color:#0B1A5C;margin-top:4px;word-break:break-word}
+.pl-co{font-size:16px;color:#4a5578;font-weight:500}
+.pl-bot{display:flex;align-items:center;gap:14px;margin-top:10px}
+.pl-cnt{flex:1;min-width:0}.pl-cnt b{display:block;font-size:18px;font-weight:700;color:#0B1A5C}.pl-cnt small{display:flex;align-items:center;gap:8px;color:#4a5578;font-size:16px;margin-top:6px}
+.pl-cal{width:20px;height:20px;flex:none}
+.pl-amt{font-size:26px;font-weight:900;color:#0B1A5C;text-align:right;white-space:nowrap}
+.pl-chev{font-size:32px;font-weight:700;color:#2F5BFF;line-height:1}
+@media(max-width:420px){.pl-title{font-size:23px}.pl-amt{font-size:22px}.pl-cnt b{font-size:16px}.pl-no{font-size:18px}}
+.plwrap .pldel{top:14px;right:14px}
 .crdiag{margin-top:10px;font-size:12px;opacity:.8}
 .crsec{margin:12px 0;padding:12px;border:1px solid #c9d6f7;border-radius:14px;background:#f3f6ff}.crtot{font-size:14px}
 .crsum{margin:6px 0 8px;font-size:13px;font-weight:700;opacity:.85}.crnv{margin-top:10px;font-size:13px}.crnv summary{cursor:pointer;font-weight:700;color:#8a6d00}
@@ -1625,7 +1645,11 @@ function listHtml(){
   const hp=S.role!=='vd';
   const fmt=n=>(+n||0).toLocaleString('en-US',{maximumFractionDigits:2});
   const dt=ts=>{ if(!ts) return ''; try{ return new Date(+ts+7*3600e3).toISOString().slice(0,10); }catch(e){ return ''; } };
-  const rowBtn=d=>`<button class="plrow st-${d.status}" data-open="${esc(d.id)}"><span class="plno">${esc(d.run_no||'—')}</span><span class="plmain"><b>${esc(d.pi_no||t('noPiNo'))}</b>${hp?`<small>${esc(d.company)}</small>`:''}</span><span class="plmeta">${d.lines} ${t('plLines')} · ${fmt(d.total_qty)} ${t('plPcs')}<br>${esc(d.currency||'')} ${fmt(d.total_amount)}</span><span class="plst">${esc(stName[d.status]||'')}<small>${esc(dt(d.updated))}</small></span></button>`;
+  const docIc='<svg class="pl-doc" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>';
+  const calIc='<svg class="pl-cal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/></svg>';
+  const mon=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+  const dShow=ts=>{ const x=dt(ts); if(!x) return ''; const [y,m,dd]=x.split('-'); return dd+' '+mon[+m-1]+' '+y; };
+  const rowBtn=d=>`<button class="plrow st-${d.status}" data-open="${esc(d.id)}"><span class="pl-top">${docIc}<i class="pl-sep"></i><span class="pl-no">${esc(d.run_no||'—')}</span><span class="pl-chip">${esc(stName[d.status]||'')}</span></span><b class="pl-title">${esc(d.pi_no||t('noPiNo'))}</b>${hp?`<span class="pl-co">${esc(d.company)}</span>`:''}<span class="pl-bot"><span class="pl-cnt"><b>${d.lines} ${t('plLines')} · ${fmt(d.total_qty)} ${t('plPcs')}</b><small>${calIc}${esc(dShow(d.updated))}</small></span><i class="pl-sep v"></i><span class="pl-amt">${esc(d.currency||'')} ${fmt(d.total_amount)}</span><span class="pl-chev" aria-hidden="true">›</span></span></button>`;
   const row=d=>hp&&d.status!=='approved'?`<div class="plwrap">${rowBtn(d)}<button type="button" class="pldel" data-deldoc="${esc(d.id)}" aria-label="${esc(t('delPi'))}" title="${esc(t('delPi'))}">🗑</button></div>`:rowBtn(d);
   const grp=list=>{
     if(!list.length) return `<p class="plnone">${t('plNone')}</p>`;
