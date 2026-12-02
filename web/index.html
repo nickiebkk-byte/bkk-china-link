@@ -2852,9 +2852,12 @@ function revBlock(row){
  const d=row.details,id=esc(row.id),isBuyer=workIsBuyer();
  const inp=(key,label,ph)=>'<input class="work-sale-input" type="text" inputmode="decimal" data-hp-id="'+id+'" data-hp-key="'+key+'" value="'+esc(d[key]??'')+'" aria-label="'+label+'" placeholder="'+ph+'"'+(canKeyWork(key)?'':' disabled')+'>';
  const cell=(label,body)=>'<div><small>'+label+'</small>'+body+'</div>';
+ const negDone=row.kind==='request'?(+d.hrCny>0&&+d.hrQty>0):(+d.hpCny>0&&+d.hpQty>0);
+ const showFinal=negDone||!!(d.vdCny||d.vdQty||d.vdSale||d.vdApproved||d.hpApproved||d.stage==='done');
  const info=[],roleKey=k=>isBuyer?!vendorOnlyKeys.includes(k):(vendorOnlyKeys.includes(k)||k==='cny'||k==='qty');
  const row3=(cls,title,note,fobHtml,qtyHtml,fobVal,qtyVal,saleHtml,saleVal,keys)=>{
   if(!isBuyer&&cls==='rev-hp')return '';
+  if(cls==='rev-vd'&&!showFinal)return '';
   const c=revCost(fobVal,saleVal),q=+qtyVal>0?+qtyVal:null;
   const n=info.length+1,vals=[fobVal,qtyVal,saleVal],lab=['FOB ¥',t('จำนวน','数量','Qty'),t('ราคาขาย ฿','售价 ฿','Sale ฿')];
   const miss=[];(keys||[]).forEach((k,i)=>{if(i===2&&!isBuyer)return;if(roleKey(k)&&!(+vals[i]>0))miss.push(lab[i])});
