@@ -45,7 +45,7 @@ async function workflowAPI({request,url,db,member,userId,json,owner=false,trip})
    const d=JSON.parse(details);
    if(d.card){d.hasCard=true;delete d.card}
    if(!buyer&&['offer','request','field'].includes(row.kind)){const h=(...k)=>k.some(x=>+d[x]>0);d.stage=d.hpApproved&&d.vdApproved?'done':h('vdCny','vdQty','vdSale')?(d.hpApproved?'vda':'hp'):(row.kind==='request'&&h('v1Cny','v1Qty','v1Sale')&&!h('hrCny','hrQty','hrSale'))?'start':(row.kind==='request'?h('hpCny','hpQty','hpSale','hrCny','hrQty','hrSale','cny','qty','sale'):h('hpCny','hpQty','hpSale'))?'vd':'start'}
-   if(!buyer)for(const key of ['sale','market','landed','gp','hpCny','hpQty','hpSale','vdSale','v1Sale','hrCny','hrQty','hrSale','hpApproved','hpBy'])delete d[key];
+   if(!buyer)for(const key of ['mc','wishMc','sale','market','landed','gp','hpCny','hpQty','hpSale','vdSale','v1Sale','hrCny','hrQty','hrSale','hpApproved','hpBy'])delete d[key];
    if(!buyer&&row.kind==='field')for(const key of hideFromVendor)if(!(d.upBy==='vendor'&&['cny','moq','vendor','shop','booth'].includes(key)))delete d[key];
    return {...row,details:d,history:JSON.parse(history)};
   }),companies:companies?.results??[]});
@@ -91,6 +91,7 @@ async function workflowAPI({request,url,db,member,userId,json,owner=false,trip})
    await ensureVendorTrips(db);wsId='vd-'+c.id;details.vendor=c.name;
   }
   if(wsId==='ALL')return json({error:'pick_vendor'},409);
+  if(kind==='request'&&buyer&&workText(data.mc,40))details.mc=workText(data.mc,40);
   if((kind==='request'||kind==='offer')&&buyer){const sale=workAmount(data.sale),landed=workAmount(data.landed);if(sale)details.sale=sale;if(landed)details.landed=landed;if(typeof data.gp==='number'&&data.gp>=0&&data.gp<100)details.gp=data.gp}
   if(kind==='field'&&data.card){if(!validPhoto(data.card)||data.card.length>600000)return json({error:'invalid'},400);details.card=data.card;if(data.cardOnly===true)details.cardOnly=true;const cn=workText(data.cardNote,300);if(cn)details.cardNote=cn}
   const id=/^[a-f0-9-]{36}$/.test(data.id??'')?data.id:crypto.randomUUID();

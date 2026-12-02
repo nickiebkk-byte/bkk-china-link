@@ -2793,7 +2793,7 @@ document.addEventListener('click',async e=>{
  const skipped=pend.length-ok.length;
  if(!ok.length){const m=t('ส่งไม่ได้: รายการที่เลือกต้องมีรูปและชื่อ Vendor ที่ตรงกับ Vendor ในระบบ','无法发送：所选项目需要有图片，且供应商名称需与系统一致','Cannot send: selected items need a photo and a vendor name matching a vendor in the system.');message(m);alert(m);return}
  const names=[...new Set(ok.map(r=>r.company||r.details?.vendor||(window.__vds||[]).find(v=>v.id===curTrip())?.name||''))].filter(Boolean).join(', ');
- if(!confirm(t('ยืนยันส่ง '+ok.length+' รายการไป REQUEST ให้ '+names+' ? Vendor จะเห็นเฉพาะรูป ชื่อ รุ่น และจำนวน','确认将 '+ok.length+' 项发送到询价并通知 '+names+'？供应商只能看到图片、名称、型号和数量','Send '+ok.length+' items to REQUEST for '+names+'? The vendor only sees photo, name, model and quantity.')))return;
+ if(!confirm(t('ยืนยันส่ง '+ok.length+' รายการไป REQUEST ให้ '+names+' ? ข้อมูลในรายการจะย้ายไปใส่ช่องของ REQUEST ให้อัตโนมัติ (Vendor ไม่เห็น MC ราคาขาย Landed GP)','确认将 '+ok.length+' 项发送到询价并通知 '+names+'？供应商只能看到图片、名称、型号和数量','Send '+ok.length+' items to REQUEST for '+names+'? The vendor only sees photo, name, model and quantity.')))return;
  b.disabled=true;const vcache={};let sent=0,bad=0;const due=bangkokDate(Date.now()+7*86400000);let prevTgt=null;try{prevTgt=localStorage.getItem('china-target-vd')}catch{}
  const toData=blob=>new Promise((res,rej)=>{const f=new FileReader();f.onload=()=>res(f.result);f.onerror=rej;f.readAsDataURL(blob)});
  for(const r of ok){
@@ -2801,7 +2801,9 @@ document.addEventListener('click',async e=>{
    const pr=await fetch('/api/work/photo?id='+encodeURIComponent(r.id));if(!pr.ok)throw Error();const photo=await toData(await pr.blob());
    let cid=cidOf(r);if(!cid){const k=nm(r.details?.vendor);if(!vcache[k])vcache[k]=String((await addVendorByName(String(r.details.vendor).trim())).id).replace(/^vd-/,'');cid=vcache[k]}if(curTrip()==='ALL'){try{localStorage.setItem('china-target-vd','vd-'+cid)}catch{}}
    const d=r.details||{};
-   await postWork('',{id:crypto.randomUUID(),kind:'request',companyId:cid,name:d.name,model:d.model||'',qty:positiveInt(d.qty)||undefined,wish:true,due,photo});
+   const cost=workCost(d),qty=positiveInt(d.qty),cny=positiveNum(d.cny),body={id:crypto.randomUUID(),kind:'request',companyId:cid,name:d.name,model:d.model||'',qty:qty||undefined,cny:cny||undefined,moq:positiveInt(d.moq)||undefined,note:d.note||undefined,other:d.other||undefined,shop:d.shop||undefined,booth:d.booth||undefined,vendor:d.vendor||undefined,mc:d.mc||undefined,sale:positiveNum(d.sale)||undefined,landed:cost.landed!=null?Math.round(cost.landed*100)/100:undefined,gp:cost.gp!=null&&cost.gp>=0&&cost.gp<100?Math.round(cost.gp*100)/100:undefined,due,photo};
+   if(!(qty&&cny)){body.wish=true;body.wishMc=d.mc||undefined}
+   await postWork('',body);
    await postWork('/action',{id:r.id,action:'delete'});sent++;
   }catch{bad++}
  }
