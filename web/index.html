@@ -2827,7 +2827,7 @@ function revBlock(row){
   ):(
   row3('rev-hp','HomePro request',t('ราคาและจำนวนที่ HomePro ต้องการ','HomePro 需要的价格与数量','Price and qty HomePro wants'),inpv('hpCny','HP FOB','¥',hpv('Cny')),inpv('hpQty','HP qty','#',hpv('Qty')),hpv('Cny'),hpv('Qty'),inpv('hpSale','HP sale','฿',hpv('Sale')),hpv('Sale'))+
   row3('rev-shop','Vendor revise 1',t('ราคาและจำนวนที่ร้านค้าเสนอที่ร้าน','工厂/摊位现场报价与数量','Price and qty offered by the shop'),inpv(kc,'Vendor FOB','¥',+v1c>0?v1c:''),inpv(kq,'Vendor qty','#',+v1q>0?v1q:''),v1c,v1q,shopSale,v1s)+
-  row3('rev-hp','HomePro revise',t('ราคาและจำนวนที่ HomePro ปรับหลังร้านเสนอ','HomePro 在供应商报价后的调整','Price and qty HomePro revises after the shop offer'),inpv('hrCny','HP revise FOB','¥',d.hrCny),inpv('hrQty','HP revise qty','#',d.hrQty),d.hrCny,d.hrQty,inpv('hrSale','HP revise sale','฿',d.hrSale),d.hrSale)+
+  row3('rev-hp','HomePro revise',t('ราคาและจำนวนที่ HomePro ปรับหลังร้านเสนอ','HomePro 在供应商报价后的调整','Price and qty HomePro revises after the vendor offer'),inpv('hrCny','HP revise FOB','¥',d.hrCny),inpv('hrQty','HP revise qty','#',d.hrQty),d.hrCny,d.hrQty,inpv('hrSale','HP revise sale','฿',d.hrSale),d.hrSale)+
   row3('rev-vd','Vendor final',t('ราคาและจำนวนสุดท้าย เมื่อ confirm ทั้ง 2 ฝ่ายให้กด approve','双方确认后的最终价格与数量，请按 approve','Final price and qty once both sides confirm — press approve'),inpv('vdCny','VD FOB','¥',vdv('Cny')),inpv('vdQty','VD qty','#',vdv('Qty')),vdv('Cny'),vdv('Qty'),inpv('vdSale','VD sale','฿',vdv('Sale')),vdv('Sale'))
   ))+
  '</div>';
