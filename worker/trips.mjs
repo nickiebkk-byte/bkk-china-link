@@ -2,8 +2,10 @@
 // per-workspace table (work, FX/fee, wishlist, chat, PI, KL) keeps using trip_id. No keys, no members.
 // HomePro (and owner) may enter any Vendor or the read-only 'ALL' view; a Vendor may enter only its own company.
 const vdId=cid=>'vd-'+cid;
+let iconsCol=false;
 async function ensureVendorTrips(db){
  const now=Date.now();
+ if(!iconsCol){try{await db.prepare('ALTER TABLE companies ADD COLUMN icons TEXT').run()}catch{}iconsCol=true}
  await db.prepare("INSERT OR IGNORE INTO trips (id,name,status,created) SELECT 'vd-'||id,name,'open',? FROM companies").bind(now).run();
  await db.prepare("UPDATE trips SET name=(SELECT name FROM companies WHERE 'vd-'||companies.id=trips.id) WHERE id LIKE 'vd-%' AND EXISTS(SELECT 1 FROM companies WHERE 'vd-'||companies.id=trips.id AND companies.name<>trips.name)").run();
 }
@@ -39,7 +41,7 @@ async function tripsAPI({request,url,db,member,json,owner}){
  if(request.method!=='GET'||url.pathname!=='/api/trips')return json({error:'not_found'},404);
  await ensureVendorTrips(db);
  const rows=buyer
-  ?(await db.prepare("SELECT t.id,t.name FROM trips t JOIN companies c ON 'vd-'||c.id=t.id ORDER BY t.name COLLATE NOCASE").all()).results
-  :(member.company_id?(await db.prepare('SELECT id,name FROM trips WHERE id=?').bind(vdId(member.company_id)).all()).results:[]);
- return json({trips:rows.map(r=>({id:r.id,name:r.name,status:'open',joined:true})),all:buyer});
+  ?(await db.prepare("SELECT t.id,t.name,c.icons FROM trips t JOIN companies c ON 'vd-'||c.id=t.id ORDER BY t.name COLLATE NOCASE").all()).results
+  :(member.company_id?(await db.prepare('SELECT t.id,t.name,c.icons FROM trips t JOIN companies c ON c.id=? WHERE t.id=?').bind(member.company_id,vdId(member.company_id)).all()).results:[]);
+ return json({trips:rows.map(r=>({id:r.id,name:r.name,icons:r.icons||'',status:'open',joined:true})),all:buyer});
 }

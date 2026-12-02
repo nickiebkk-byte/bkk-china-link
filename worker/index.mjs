@@ -153,6 +153,14 @@ export default {
     await db.prepare('INSERT INTO chat_avatars (user_id,avatar) VALUES (?,?) ON CONFLICT(user_id) DO UPDATE SET avatar=excluded.avatar').bind(userId,n).run();
     return json({ok:true,avatar:n});
    }
+   if(url.pathname==='/api/account/icons'){
+    if(member?.status!=='approved'||member.role!=='vendor'||!member.company_id)return json({error:'forbidden'},403);
+    const list=Array.isArray(data.icons)?[...new Set(data.icons.map(Number))].filter(n=>Number.isInteger(n)&&n>=0&&n<100):[];
+    if(list.length!==4)return json({error:'invalid'},400);
+    await db.prepare('ALTER TABLE companies ADD COLUMN icons TEXT').run().catch(()=>{});
+    await db.prepare('UPDATE companies SET icons=? WHERE id=?').bind(list.join(','),member.company_id).run();
+    return json({ok:true,icons:list.join(',')});
+   }
    if(!owner||identity.guest===true||member?.status!=='approved')return json({error:'forbidden'},403);
    if(url.pathname==='/api/company'){
     const name=typeof data.name==='string'?data.name.trim():'';
@@ -225,7 +233,7 @@ export default {
     if(!['approved','rejected'].includes(data.status)||typeof data.userId!=='string'||data.userId===userId)return json({error:'invalid'},400);
     await ensureProfiles(db);
     if(!await db.prepare('SELECT user_id FROM memberships WHERE user_id=?').bind(data.userId).first()){
-     const profile=await db.prepare('SELECT role,company_name,status FROM signup_profiles WHERE user_id=?').bind(data.userId).first(),user=await db.prepare('SELECT email FROM users WHERE id=?').bind(data.userId).first();
+     const profile=await db.prepare('SELECT role,company_name,status,icons FROM signup_profiles WHERE user_id=?').bind(data.userId).first(),user=await db.prepare('SELECT email FROM users WHERE id=?').bind(data.userId).first();
      if(!profile||!user)return json({error:'not_found'},404);
      if(data.status==='rejected'){await db.prepare("UPDATE signup_profiles SET status='rejected' WHERE user_id=?").bind(data.userId).run();return json({ok:true})}
      let companyId=null;
@@ -233,6 +241,7 @@ export default {
       await db.prepare('INSERT INTO companies (id,name) VALUES (?,?) ON CONFLICT(name) DO NOTHING').bind(crypto.randomUUID(),profile.company_name).run();
       companyId=(await db.prepare('SELECT id FROM companies WHERE name=?').bind(profile.company_name).first())?.id??null;
       if(!companyId)return json({error:'company'},400);
+      if(profile.icons){await db.prepare('ALTER TABLE companies ADD COLUMN icons TEXT').run().catch(()=>{});await db.prepare("UPDATE companies SET icons=? WHERE id=? AND (icons IS NULL OR icons='')").bind(profile.icons,companyId).run().catch(()=>{})}
      }
      await db.prepare("INSERT INTO memberships (user_id,email,role,company_id,status) VALUES (?,?,?,?,'approved') ON CONFLICT(user_id) DO UPDATE SET status='approved'").bind(data.userId,user.email,profile.role,companyId).run();
      return json({ok:true});

@@ -119,6 +119,7 @@ let profilesReady=false;
 async function ensureProfiles(db){
  if(profilesReady)return;
  await db.prepare("CREATE TABLE IF NOT EXISTS signup_profiles (user_id TEXT PRIMARY KEY NOT NULL REFERENCES users(id), role TEXT NOT NULL CHECK(role IN ('homepro', 'vendor')), first_name TEXT NOT NULL, last_name TEXT NOT NULL, position TEXT NOT NULL, company_name TEXT, status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending', 'rejected')), created INTEGER NOT NULL)").run();
+ try{await db.prepare('ALTER TABLE signup_profiles ADD COLUMN icons TEXT').run()}catch{}
  profilesReady=true;
 }
 const isOwnerEmail=async(email,env)=>String(env.OWNER_EMAILS||'').toLowerCase().split(',').map(v=>v.trim()).filter(Boolean).includes(email)||await hash(email)===ownerEmailHash;
@@ -147,17 +148,19 @@ async function authAPI({request,url,env}){
   if(profile){
    const owner=await isOwnerEmail(email,env);
    const first=cleanText(data.firstName,100),last=cleanText(data.lastName,100),position=cleanText(data.position,100),company=cleanText(data.company,150);
+   const icons=Array.isArray(data.icons)?[...new Set(data.icons.map(Number))].filter(n=>Number.isInteger(n)&&n>=0&&n<100):[];
+   if(data.role==='vendor'&&!owner&&icons.length!==4)return authJson({error:'icons'},400);
    if(!first||!last||!position||(data.role==='vendor'&&!company&&!owner))return authJson({error:'empty'},400);
    if(data.role==='homepro'&&!owner&&!email.endsWith('@homepro.co.th'))return authJson({error:'domain'},400);
    if(data.role==='vendor'&&!owner&&![first,last,position,company].every(englishOnly))return authJson({error:'english'},400);
-   info={owner,role:owner?'homepro':data.role,first,last,position,company:owner?null:(data.role==='vendor'?company:null)};
+   info={owner,role:owner?'homepro':data.role,first,last,position,company:owner?null:(data.role==='vendor'?company:null),icons:(data.role==='vendor'&&!owner)?icons.slice(0,4).join(','):null};
    await ensureProfiles(db);
   }else if(!env.SIGNUP_CODE||await hash(String(data.code??''))!==await hash(String(env.SIGNUP_CODE))){await noteFail(db,keys);return authJson({error:'code'},403)}
   const id=crypto.randomUUID();
   const result=await db.prepare('INSERT INTO users(id,email,pass,created) VALUES(?,?,?,?) ON CONFLICT(email) DO NOTHING').bind(id,email,await makePass(data.password),Date.now()).run();
   if(!result.meta.changes)return authJson({error:'exists'},409);
   if(info){
-   await db.prepare('INSERT INTO signup_profiles(user_id,role,first_name,last_name,position,company_name,status,created) VALUES(?,?,?,?,?,?,?,?)').bind(id,info.role,info.first,info.last,info.position,info.company,'pending',Date.now()).run();
+   await db.prepare('INSERT INTO signup_profiles(user_id,role,first_name,last_name,position,company_name,status,created,icons) VALUES(?,?,?,?,?,?,?,?,?)').bind(id,info.role,info.first,info.last,info.position,info.company,'pending',Date.now(),info.icons).run();
    if(info.owner)await db.prepare("INSERT INTO memberships (user_id,email,role,company_id,status) VALUES (?,?,'homepro',NULL,'approved') ON CONFLICT(user_id) DO NOTHING").bind(id,email).run();
   }
   return authJson({ok:true},200,await startSession(db,id));
