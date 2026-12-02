@@ -83,6 +83,7 @@ async function workflowAPI({request,url,db,member,userId,json,owner=false,trip})
   const status=kind==='field'?'captured':kind==='offer'?'buyer':'vendor';
   const details={name,model,qty,cny,moq,note,...(data.wish===true&&kind==='request'?{wish:true,wishMc:workText(data.wishMc,40),wishSku:workAmount(data.wishSku,true)}:{}),...(kind==='offer'&&stock?{stock}:{}),vendor:workText(data.vendor,150),other:workText(data.other,600),shop:workText(data.shop),booth:workText(data.booth),flexible:workText(data.flexible,1000),trial:workAmount(data.trial,true),volume:workAmount(data.volume),...(upload?{src:'upload',upBy:member.role,upFile:workText(data.file,120),...(buyer&&workText(data.mc,40)?{mc:workText(data.mc,40)}:{})}:{})};
   if(upload&&!buyer)details.vendor=member.company||details.vendor;
+  if(kind==='offer'&&!buyer)details.updRole='vd';
   // HomePro/Admin may type a vendor name: an existing vendor is reused, a new name creates the vendor, and the rows go into that vendor's workspace.
   let wsId=trip.id;
   if(upload&&buyer){
