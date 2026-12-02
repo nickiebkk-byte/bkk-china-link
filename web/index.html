@@ -2765,7 +2765,7 @@ function catalogPage(){
   '<div class="cat-pic">'+(r.has_photo?'<img loading="lazy" alt="" src="/api/work/photo?id='+encodeURIComponent(r.id)+'" onerror="this.remove()">':'')+'</div>'+
   '<div class="cat-info"><b>'+esc(d.name||'—')+'</b>'+(d.model?' <small>'+esc(d.model)+'</small>':'')+
   '<div class="cat-meta">'+(catVendorOf(r)?'<span>🏢 '+esc(catVendorOf(r))+'</span>':'')+(buyer&&d.mc?'<span class="pill ok">MC '+esc(d.mc)+'</span>':'')+'</div>'+
-  '<div class="cat-meta">'+(d.cny?'<span>¥ '+fmt(d.cny)+'</span>':'')+(d.moq?'<span>MOQ '+fmt(d.moq)+'</span>':'')+'</div>'+
+  '<div class="cat-meta"><span class="pill">'+esc(workStatus(r.status))+'</span>'+(d.qty?'<span>'+t('จำนวนที่ต้องการ','所需数量','Requested quantity')+' '+fmt(d.qty)+' PCS</span>':'')+(r.due?'<span>'+t('ครบกำหนด','截止','Due')+' '+esc(r.due)+'</span>':'')+(overdueWork(r,Date.now())?'<span class="pill warn">'+t('เกินกำหนด','已逾期','Overdue')+'</span>':'')+'</div>'+'<div class="cat-meta">'+(d.cny?'<span>¥ '+fmt(d.cny)+'</span>':'')+(d.moq?'<span>MOQ '+fmt(d.moq)+'</span>':'')+'</div>'+
   (d.other?'<details class="cat-more"><summary>'+t('รายละเอียดอื่นๆ','其他信息','Other info')+'</summary><p>'+esc(d.other)+'</p></details>':'')+'</div></div>'};
  return pdfPanel()+'<section class="card">'+bar+(rows.length?'<div class="cat-list">'+rows.map(card).join('')+'</div>':'<p class="muted">'+t('ยังไม่มีรายการ — สแกนหรืออัปโหลดไฟล์แล้วกดบันทึก รายการจะมาอยู่ที่นี่','暂无记录 — 扫描或上传文件并保存后会显示在这里','Nothing yet — scan or upload a file and save; items appear here.')+'</p>')+'</section>';
 }
