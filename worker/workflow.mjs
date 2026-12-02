@@ -32,7 +32,7 @@ async function workflowAPI({request,url,db,member,userId,json,owner=false,trip})
   if(url.pathname!=='/api/work')return json({error:'not_found'},404);
   const kind=url.searchParams.get('kind');
   if(!workKinds.includes(kind))return json({error:'invalid'},400);
-  const scope=buyer?'':'AND w.company_id=?';
+  const scope=buyer?'':'AND w.company_id=?'+(kind==='field'?" AND (json_extract(w.details,'$.upBy')='vendor' OR COALESCE(json_extract(w.details,'$.src'),'')<>'upload')":'');
   const [{results}, companies]=await Promise.all([
    db.prepare(`SELECT w.id,w.reference_number,w.source_id,w.kind,w.company_id,w.status,w.details,w.history,w.created,w.touched,w.buyer_sent,w.due,w.revision,c.name as company,
     (w.photo IS NOT NULL OR s.photo IS NOT NULL OR old.photo_id IS NOT NULL) AS has_photo, (w.quote_photo IS NOT NULL) AS has_quote_photo
