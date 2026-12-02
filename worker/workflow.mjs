@@ -44,7 +44,7 @@ async function workflowAPI({request,url,db,member,userId,json,owner=false,trip})
   return json({items:results.map(({details,history,...row})=>{
    const d=JSON.parse(details);
    if(d.card){d.hasCard=true;delete d.card}
-   if(!buyer&&['offer','request','field'].includes(row.kind)){const h=(...k)=>k.some(x=>+d[x]>0);d.stage=d.hpApproved&&d.vdApproved?'done':h('vdCny','vdQty','vdSale')?(d.hpApproved?'vda':'hp'):(row.kind==='request'&&h('v1Cny','v1Qty','v1Sale')&&!h('hrCny','hrQty','hrSale'))?'start':(row.kind==='request'?h('hpCny','hpQty','hpSale','hrCny','hrQty','hrSale','cny','qty','sale'):h('hpCny','hpQty','hpSale'))?'vd':'start'}
+   if(['offer','request','field'].includes(row.kind)){const fobOk=(+d.vdCny>0||(row.kind==='request'&&+d.quote?.cny>0))&&(+d.vdQty>0||(row.kind==='request'&&+d.quote?.qty>0));d.stage=d.hpApproved&&d.vdApproved?'done':d.hpApproved?'vda':d.vdApproved?'hp':d.updRole==='hp'?'vd':d.updRole==='vd'?'start':!fobOk?'vd':'start'}
    if(!buyer)for(const key of ['mc','wishMc','sale','market','landed','gp','hpCny','hpQty','hpSale','vdSale','v1Sale','hrCny','hrQty','hrSale','hpApproved','hpBy'])delete d[key];
    if(!buyer&&row.kind==='field')for(const key of hideFromVendor)if(!(d.upBy==='vendor'&&['cny','moq','vendor','shop','booth'].includes(key)))delete d[key];
    return {...row,details:d,history:JSON.parse(history)};
@@ -144,6 +144,9 @@ async function workflowAPI({request,url,db,member,userId,json,owner=false,trip})
    const mc=workText(data.mc,40);
    if(mc)details.mc=mc;else delete details.mc;
   }
+  if(details.updBy&&['sale','market','landed','hpCny','hpQty','hpSale','vdCny','vdQty','vdSale','v1Cny','v1Qty','v1Sale','hrCny','hrQty','hrSale','cny','qty'].some(k=>k in data))details.updRole=buyer?'hp':'vd';
+  if(data.vdApproved===true&&!((+details.vdCny>0||(row.kind==='request'&&+details.quote?.cny>0))&&(+details.vdQty>0||(row.kind==='request'&&+details.quote?.qty>0))))return json({error:'final_missing'},400);
+  if(data.hpApproved===true&&!(+details.vdSale>0||(row.kind==='request'&&+details.sale>0)))return json({error:'sale_missing'},400);
   await db.prepare('UPDATE sourcing_work SET details=?,touched=? WHERE id=?').bind(JSON.stringify(details),now,row.id).run();
   return json({ok:true});
  }

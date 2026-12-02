@@ -3068,6 +3068,8 @@ async function postWork(path,body){
 }
 function workErrorLabel(error){
  return ({
+  final_missing:t('Vendor ต้องกรอก FOB และจำนวนในช่อง VENDOR FINAL ก่อนกด Approve','供应商必须先填写 VENDOR FINAL 的 FOB 和数量才能 Approve','Vendor must fill FOB and qty in VENDOR FINAL before approving'),
+  sale_missing:t('HomePro ต้องใส่ราคาขายในช่อง VENDOR FINAL ก่อนกด Approve','HomePro 必须先在 VENDOR FINAL 填写售价才能 Approve','HomePro must enter the sale price in VENDOR FINAL before approving'),
   conflict:t('รายการนี้ถูกบันทึกแล้วหรือมีการเปลี่ยนแปลง กรุณารีเฟรช','已保存或状态已变更，请刷新','Already saved or changed. Refresh to see the latest status.'),
   company:t('กรุณาเลือกบริษัทและระบุวันครบกำหนด','请选择公司及截止日期','Choose a company and set a deadline.'),
   invalid:t('ตรวจข้อมูล ราคา จำนวน รูป หรือเหตุผลก่อนส่ง','请核对价格、数量、图片或原因后重试','Check the price, quantity, photo or reason and try again.')
@@ -3188,7 +3190,7 @@ document.addEventListener('click',async event=>{
    const open=new Set([...document.querySelectorAll('.work-model[open] .work-reference')].map(e=>e.textContent));
    render();document.querySelectorAll('.work-model').forEach(m=>{if(open.has(m.querySelector('.work-reference')?.textContent))m.open=true});
    if(row.details.hpApproved&&row.details.vdApproved)message(t('สรุปสั่งมาขายแล้ว · ไปอยู่ที่ Dashboard','已确认订购销售 · 已进入 Dashboard','Confirmed to order and sell · shown on Dashboard'));
-  }catch(error){message(workErrorLabel(error))}
+  }catch(error){const m=workErrorLabel(error);message(m);if(['final_missing','sale_missing'].includes(error.message))alert(m)}
   return;
  }
  if(button.hasAttribute('data-work-forward')){
