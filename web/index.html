@@ -2824,7 +2824,7 @@ document.addEventListener('click',async e=>{
   }catch{bad++}
  }
  try{if(prevTgt==null)localStorage.removeItem('china-target-vd');else localStorage.setItem('china-target-vd',prevTgt)}catch{}
- catSel.clear();selectedWork.clear();page='request';await fetchWork('request');
+ catSel.clear();selectedWork.clear();page='request';workFilter='all';workCompanyFilter='';workMonthFilter='';workPageNo=1;await fetchWork('request');
  if(skipped||bad)alert(t('ส่งแล้ว '+sent+' รายการ · ส่งไม่ได้ '+(skipped+bad)+' (ไม่มีรูป/ไม่พบ Vendor/เกิดข้อผิดพลาด) รายการเหล่านั้นยังอยู่ใน CATALOG','已发送 '+sent+' 项，未发送 '+(skipped+bad)+' 项（无图片/找不到供应商/出错），仍保留在 CATALOG','Sent '+sent+', not sent '+(skipped+bad)+' (no photo / vendor not found / error); they stay in CATALOG.'));
  message(t('ส่งไป REQUEST แล้ว '+sent+' รายการ'+(bad?' · ไม่สำเร็จ '+bad:''),'已发送到询价 '+sent+' 项'+(bad?'，失败 '+bad+' 项':''),'Sent '+sent+' items to REQUEST'+(bad?' · '+bad+' failed':'')));
 });
