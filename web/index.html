@@ -1208,6 +1208,18 @@ html[lang=en] body{text-transform:uppercase}html[lang=en] input,html[lang=en] te
  header #account-menu .ni img{width:54px!important;height:54px!important}
  main{max-width:1500px!important;padding:32px 44px 64px!important}
 }
+
+.rev-row{position:relative;overflow:hidden}.rev-row>*:not(.rev-n){position:relative;z-index:1}
+.rev-n{position:absolute;top:-6px;right:12px;z-index:0;font-style:italic;font-weight:900;font-size:clamp(3rem,13cqw,5.2rem);line-height:1;color:rgba(11,26,92,.09);pointer-events:none;user-select:none;transition:color .25s}
+.rev-row.reached .rev-n{color:rgba(11,26,92,.34)}
+.rev-row.rev-vd .rev-n{color:rgba(255,255,255,.12)}.rev-row.rev-vd.reached .rev-n{color:rgba(255,255,255,.38)}
+html .rev-row.need{background:#D8F43D!important;border-color:#b9d61a!important;box-shadow:0 0 0 2px #b9d61a,0 12px 24px -10px rgba(120,150,0,.6)!important}
+html .rev-row.need>strong,html .rev-row.need .rev-note,html .rev-row.need .rev-grid small,html .rev-row.need .rev-grid span{color:#0b1a5c!important}
+html .rev-row.need .rev-n{color:rgba(60,90,0,.2)}html .rev-row.need.reached .rev-n{color:rgba(60,90,0,.42)}
+html .rev-row.need .rev-grid>div{background:rgba(255,255,255,.6)!important}
+html .rev-row.need .rev-grid input:not(:disabled){background:#fff!important;color:#0b1a5c;box-shadow:0 0 0 2px #0b1a5c}
+.rev-warn{background:#D8F43D;color:#0b1a5c;border-radius:12px;padding:8px 12px;font-size:.82rem;line-height:1.35;box-shadow:0 0 0 2px #b9d61a;animation:revpulse 1.8s ease-in-out infinite}
+@keyframes revpulse{50%{box-shadow:0 0 0 5px rgba(185,214,26,.45)}}
 </style>
 <header><strong class="brand" aria-label="BKK CHINA LINK"><img class="brand-logo" alt="BKK CHINA LINK" src="/login-assets/wordmark.webp?v=3"></strong><nav id="nav"></nav><button id="account-menu" class="account-top" hidden></button><select id="lang" aria-label="Language / ภาษา / 语言"><option value="th" lang="th">ไทย</option><option value="en" lang="en">English</option><option value="zh" lang="zh-Hans">中文</option></select></header>
 <main><div class="account-wrap"><section class="card account" id="account" aria-live="polite">กำลังตรวจสอบบัญชี… / Checking your account… / 正在检查账户…</section></div><div id="workspace" hidden><div class="hero"><div class="hero-head"><img id="hero-icon" class="hero-icon" alt="" hidden><div class="hero-text"><h1 id="title"></h1><p id="subtitle"></p></div></div></div><div id="pend-bar" hidden></div><div id="app"></div><div id="status" role="status"></div></div></main>
@@ -2842,10 +2854,14 @@ function revBlock(row){
  const d=row.details,id=esc(row.id),isBuyer=workIsBuyer();
  const inp=(key,label,ph)=>'<input class="work-sale-input" type="text" inputmode="decimal" data-hp-id="'+id+'" data-hp-key="'+key+'" value="'+esc(d[key]??'')+'" aria-label="'+label+'" placeholder="'+ph+'"'+(canKeyWork(key)?'':' disabled')+'>';
  const cell=(label,body)=>'<div><small>'+label+'</small>'+body+'</div>';
- const row3=(cls,title,note,fobHtml,qtyHtml,fobVal,qtyVal,saleHtml,saleVal)=>{
+ const info=[],roleKey=k=>isBuyer?!vendorOnlyKeys.includes(k):(vendorOnlyKeys.includes(k)||k==='cny'||k==='qty');
+ const row3=(cls,title,note,fobHtml,qtyHtml,fobVal,qtyVal,saleHtml,saleVal,keys)=>{
   if(!isBuyer&&cls==='rev-hp')return '';
   const c=revCost(fobVal,saleVal),q=+qtyVal>0?+qtyVal:null;
-  return '<div class="rev-row '+cls+'"><strong>'+title+'<small class="rev-note"> — '+note+'</small></strong><div class="rev-grid">'+
+  const n=info.length+1,vals=[fobVal,qtyVal,saleVal],lab=['FOB ¥',t('จำนวน','数量','Qty'),t('ราคาขาย ฿','售价 ฿','Sale ฿')];
+  const miss=[];(keys||[]).forEach((k,i)=>{if(i===2&&!isBuyer)return;if(roleKey(k)&&!(+vals[i]>0))miss.push(lab[i])});
+  info.push({n,title,miss,fill:vals.some(v=>+v>0)});
+  return '<div class="rev-row '+cls+'@@'+n+'@@"><i class="rev-n" aria-hidden="true">'+n+'</i><strong>'+title+'<small class="rev-note"> — '+note+'</small></strong><div class="rev-grid">'+
    cell('FOB ¥',fobHtml)+cell(t('จำนวน','数量','Qty'),qtyHtml)+
    cell('LANDED ฿','<span>'+(c.landed!=null?'฿'+fmt(c.landed):'<span class="auto-ph">'+t('คำนวณอัตโนมัติ','自动计算','Auto-calculated')+'</span>')+'</span>')+
    (isBuyer?cell(t('ราคาขาย ฿','售价 ฿','Sale ฿'),saleHtml):'<div class="cell-blank" aria-hidden="true"></div>')+
@@ -2859,18 +2875,20 @@ function revBlock(row){
  const kc=reqMode?'v1Cny':'cny',kq=reqMode?'v1Qty':'qty',ks=reqMode?'v1Sale':'sale';
  const v1c=reqMode?(d.v1Cny??qd.cny):d.cny,v1q=reqMode?(d.v1Qty??qd.qty):d.qty,v1s=reqMode?(d.v1Sale??d.sale):d.sale;
  const shopSale=inpv(ks,'Vendor revise 1 '+t('ราคาขาย ฿','售价 ฿','Sale ฿'),'฿',+v1s>0?v1s:'');
- return '<div class="work-rev">'+
-  (row.kind!=='request'?(
-  row3('rev-shop','Vendor offer',t('ราคาและจำนวนที่ร้านค้าเสนอที่ร้าน','工厂/摊位现场报价与数量','Price and qty offered by the shop'),inpv(kc,'Vendor FOB','¥',+v1c>0?v1c:''),inpv(kq,'Vendor qty','#',+v1q>0?v1q:''),v1c,v1q,shopSale,v1s)+
-  row3('rev-hp','HomePro revise',t('ราคาและจำนวนที่ HomePro ต้องการ','HomePro 需要的价格与数量','Price and qty HomePro wants'),inpv('hpCny','HP FOB','¥',hpv('Cny')),inpv('hpQty','HP qty','#',hpv('Qty')),hpv('Cny'),hpv('Qty'),inpv('hpSale','HP sale','฿',hpv('Sale')),hpv('Sale'))+
-  row3('rev-vd','Vendor final',t('ราคาและจำนวนสุดท้าย เมื่อ confirm ทั้ง 2 ฝ่ายให้กด approve','双方确认后的最终价格与数量，请按 approve','Final price and qty once both sides confirm — press approve'),inpv('vdCny','VD FOB','¥',vdv('Cny')),inpv('vdQty','VD qty','#',vdv('Qty')),vdv('Cny'),vdv('Qty'),inpv('vdSale','VD sale','฿',vdv('Sale')),vdv('Sale'))
+ const body=(row.kind!=='request'?(
+  row3('rev-shop','Vendor offer',t('ราคาและจำนวนที่ร้านค้าเสนอที่ร้าน','工厂/摊位现场报价与数量','Price and qty offered by the shop'),inpv(kc,'Vendor FOB','¥',+v1c>0?v1c:''),inpv(kq,'Vendor qty','#',+v1q>0?v1q:''),v1c,v1q,shopSale,v1s,[kc,kq,ks])+
+  row3('rev-hp','HomePro revise',t('ราคาและจำนวนที่ HomePro ต้องการ','HomePro 需要的价格与数量','Price and qty HomePro wants'),inpv('hpCny','HP FOB','¥',hpv('Cny')),inpv('hpQty','HP qty','#',hpv('Qty')),hpv('Cny'),hpv('Qty'),inpv('hpSale','HP sale','฿',hpv('Sale')),hpv('Sale'),['hpCny','hpQty','hpSale'])+
+  row3('rev-vd','Vendor final',t('ราคาและจำนวนสุดท้าย เมื่อ confirm ทั้ง 2 ฝ่ายให้กด approve','双方确认后的最终价格与数量，请按 approve','Final price and qty once both sides confirm — press approve'),inpv('vdCny','VD FOB','¥',vdv('Cny')),inpv('vdQty','VD qty','#',vdv('Qty')),vdv('Cny'),vdv('Qty'),inpv('vdSale','VD sale','฿',vdv('Sale')),vdv('Sale'),['vdCny','vdQty','vdSale'])
   ):(
-  row3('rev-hp','HomePro request',t('ราคาและจำนวนที่ HomePro ต้องการ','HomePro 需要的价格与数量','Price and qty HomePro wants'),inpv('hpCny','HP FOB','¥',hpv('Cny')),inpv('hpQty','HP qty','#',hpv('Qty')),hpv('Cny'),hpv('Qty'),inpv('hpSale','HP sale','฿',hpv('Sale')),hpv('Sale'))+
-  row3('rev-shop','Vendor revise 1',t('ราคาและจำนวนที่ร้านค้าเสนอที่ร้าน','工厂/摊位现场报价与数量','Price and qty offered by the shop'),inpv(kc,'Vendor FOB','¥',+v1c>0?v1c:''),inpv(kq,'Vendor qty','#',+v1q>0?v1q:''),v1c,v1q,shopSale,v1s)+
-  row3('rev-hp','HomePro revise',t('ราคาและจำนวนที่ HomePro ปรับหลังร้านเสนอ','HomePro 在供应商报价后的调整','Price and qty HomePro revises after the vendor offer'),inpv('hrCny','HP revise FOB','¥',d.hrCny),inpv('hrQty','HP revise qty','#',d.hrQty),d.hrCny,d.hrQty,inpv('hrSale','HP revise sale','฿',d.hrSale),d.hrSale)+
-  row3('rev-vd','Vendor final',t('ราคาและจำนวนสุดท้าย เมื่อ confirm ทั้ง 2 ฝ่ายให้กด approve','双方确认后的最终价格与数量，请按 approve','Final price and qty once both sides confirm — press approve'),inpv('vdCny','VD FOB','¥',vdv('Cny')),inpv('vdQty','VD qty','#',vdv('Qty')),vdv('Cny'),vdv('Qty'),inpv('vdSale','VD sale','฿',vdv('Sale')),vdv('Sale'))
-  ))+
- '</div>';
+  row3('rev-hp','HomePro request',t('ราคาและจำนวนที่ HomePro ต้องการ','HomePro 需要的价格与数量','Price and qty HomePro wants'),inpv('hpCny','HP FOB','¥',hpv('Cny')),inpv('hpQty','HP qty','#',hpv('Qty')),hpv('Cny'),hpv('Qty'),inpv('hpSale','HP sale','฿',hpv('Sale')),hpv('Sale'),['hpCny','hpQty','hpSale'])+
+  row3('rev-shop','Vendor revise 1',t('ราคาและจำนวนที่ร้านค้าเสนอที่ร้าน','工厂/摊位现场报价与数量','Price and qty offered by the shop'),inpv(kc,'Vendor FOB','¥',+v1c>0?v1c:''),inpv(kq,'Vendor qty','#',+v1q>0?v1q:''),v1c,v1q,shopSale,v1s,[kc,kq,ks])+
+  row3('rev-hp','HomePro revise',t('ราคาและจำนวนที่ HomePro ปรับหลังร้านเสนอ','HomePro 在供应商报价后的调整','Price and qty HomePro revises after the vendor offer'),inpv('hrCny','HP revise FOB','¥',d.hrCny),inpv('hrQty','HP revise qty','#',d.hrQty),d.hrCny,d.hrQty,inpv('hrSale','HP revise sale','฿',d.hrSale),d.hrSale,['hrCny','hrQty','hrSale'])+
+  row3('rev-vd','Vendor final',t('ราคาและจำนวนสุดท้าย เมื่อ confirm ทั้ง 2 ฝ่ายให้กด approve','双方确认后的最终价格与数量，请按 approve','Final price and qty once both sides confirm — press approve'),inpv('vdCny','VD FOB','¥',vdv('Cny')),inpv('vdQty','VD qty','#',vdv('Qty')),vdv('Cny'),vdv('Qty'),inpv('vdSale','VD sale','฿',vdv('Sale')),vdv('Sale'),['vdCny','vdQty','vdSale'])
+  ));
+ const top=Math.max(0,...info.map((r,i)=>r.fill?i:0));
+ const todo=info.filter(r=>r.miss.length);
+ const warn=todo.length?'<div class="rev-warn" role="alert">⚠ '+t('ยังไม่ได้กรอก','尚未填写','Please fill in')+': '+todo.map(r=>'<b>'+r.n+'. '+esc(r.title)+'</b> ('+r.miss.join(', ')+')').join(' · ')+'</div>':'';
+ return '<div class="work-rev">'+warn+body.replace(/@@(\d+)@@/g,(m,k)=>{const r=info[k-1];return (r.miss.length?' need':'')+(k-1<=top?' reached':'')})+'</div>';
 }
 function workCalcBar(){
  return '<section class="card calc-card"><div class="calc-bar">'+
