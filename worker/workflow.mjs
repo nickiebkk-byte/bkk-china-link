@@ -35,7 +35,7 @@ async function workflowAPI({request,url,db,member,userId,json,owner=false,trip})
   const scope=buyer?'':'AND w.company_id=?'+(kind==='field'?" AND (json_extract(w.details,'$.upBy')='vendor' OR COALESCE(json_extract(w.details,'$.src'),'')<>'upload')":'');
   const [{results}, companies]=await Promise.all([
    db.prepare(`SELECT w.id,w.reference_number,w.source_id,w.kind,w.company_id,w.status,w.details,w.history,w.created,w.touched,w.buyer_sent,w.due,w.revision,c.name as company,
-    (w.photo IS NOT NULL OR s.photo IS NOT NULL OR old.photo_id IS NOT NULL) AS has_photo, (w.quote_photo IS NOT NULL) AS has_quote_photo
+    (w.photo IS NOT NULL OR s.photo IS NOT NULL OR old.photo_id IS NOT NULL) AS has_photo, (w.quote_photo IS NOT NULL) AS has_quote_photo,(SELECT m.role FROM memberships m WHERE m.user_id=w.author_id LIMIT 1) AS author_role
     FROM sourcing_work w LEFT JOIN companies c ON c.id=w.company_id LEFT JOIN sourcing_work s ON w.source_id=s.id LEFT JOIN vendor_offers old ON w.id=old.id
     WHERE w.kind=? AND (?='ALL' OR w.trip_id=?) ${scope} ORDER BY w.touched DESC`).bind(kind,trip.id,trip.id,...(buyer?[]:[company])).all(),
    buyer?db.prepare('SELECT id,name FROM companies ORDER BY name').all():null
@@ -44,6 +44,7 @@ async function workflowAPI({request,url,db,member,userId,json,owner=false,trip})
   return json({items:results.map(({details,history,...row})=>{
    const d=JSON.parse(details);
    if(d.card){d.hasCard=true;delete d.card}
+   if(row.kind==='offer'&&!d.updRole&&row.author_role==='vendor'&&!['hpCny','hpQty','hpSale','hrCny','hrQty','hrSale','vdCny','vdQty','vdSale','hpApproved','vdApproved'].some(k=>d[k]))d.updRole='vd';
    if(['offer','request','field'].includes(row.kind)){const fobOk=(+d.vdCny>0||(row.kind==='request'&&+d.quote?.cny>0))&&(+d.vdQty>0||(row.kind==='request'&&+d.quote?.qty>0));d.stage=d.hpApproved&&d.vdApproved?'done':d.hpApproved?'vda':d.vdApproved?'hp':d.updRole==='hp'?'vd':d.updRole==='vd'?'start':!fobOk?'vd':'start'}
    const seeHp={};if(!buyer)for(const k of (row.kind==='request'?['hrCny','hrQty']:['hrCny','hrQty','hpCny','hpQty']))if(d[k]!==undefined)seeHp[k]=d[k];
    if(!buyer)for(const key of ['mc','wishMc','sale','market','landed','gp','hpCny','hpQty','hpSale','vdSale','v1Sale','hrCny','hrQty','hrSale','hpApproved','hpBy'])delete d[key];

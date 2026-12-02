@@ -64,6 +64,7 @@ r=await call(vendor,'POST','/api/work/action',{id:reqId,revision:0,action:'accep
 console.log('Part 2 · Vendor offers');
 r=await call(vendor,'POST','/api/work',{kind:'offer',name:'Kettle',model:'K1',photo:jpeg,qty:1000,cny:18,moq:200}); ok('vendor submits offer',!!r.data.id); const offerId=r.data.id;
 r=await call(boss,'GET','/api/work?kind=offer'); ok('buyer sees offer',r.data.items.some(i=>i.id===offerId));
+ok('vendor-submitted offer waits for HomePro confirm',r.data.items.find(i=>i.id===offerId)?.details?.stage==='start');
 r=await call(boss,'POST','/api/work/action',{id:offerId,revision:0,action:'approve'}); ok('buyer approves offer',r.data.ok);
 r=await call(boss,'POST','/api/work/action',{id:assignId,revision:1,action:'approve'}); ok('buyer approves assigned quote',r.data.ok);
 r=await call(vendor,'POST','/api/offers',{items:[{id:'c1',name:'Legacy',cny:5,photoKey:'p'}],photos:{p:jpeg}}); ok('legacy /api/offers submit',r.data.submitted===1);
