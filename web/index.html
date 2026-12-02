@@ -2785,7 +2785,7 @@ function catalogPage(){
   pick('cat-vendor','Vendor',catVendor,[['',t('ทุก Vendor','所有供应商','All vendors')],...vendors.map(v=>[v,v])])+
   (buyer?pick('cat-mc','MC',catMc,[['',t('ทุก MC','所有 MC','All MC')],['__none',t('ยังไม่ระบุ MC','未填 MC','No MC yet')],...mcs.map(m=>[m,m])]):'')+
   '<label class="cat-f cat-q"><span>'+t('ค้นหา','搜索','Search')+'</span><input name="cat-q" type="search" value="'+esc(catQ)+'" placeholder="'+t('ชื่อ / รุ่น','名称 / 型号','Name / model')+'"></label></div>'+
-  '<div class="cat-bulk"><span class="cat-count">'+rows.length+' '+t('รายการ','项','items')+'</span>'+(delIds.length?'<label class="scan-all"><input type="checkbox" data-cat-all '+(picked&&picked===delIds.length?'checked ':'')+'> '+t('เลือกทั้งหมด','全选','Select all')+'</label>'+(buyer?'<button type="button" class="cat-send" data-cat-send '+(picked?'':'disabled')+'>✅ '+t('ยืนยันส่ง Vendor','确认发给供应商','Confirm send to vendor')+' ('+picked+')</button>':'')+'<button type="button" data-cat-del '+(picked?'':'disabled')+'>🗑 '+t('ลบที่เลือก','删除所选','Delete selected')+' ('+picked+')</button>':'')+'</div>';
+  '<div class="cat-bulk"><span class="cat-count">'+rows.length+' '+t('รายการ','项','items')+'</span>'+(delIds.length?'<label class="scan-all"><input type="checkbox" data-cat-all '+(picked&&picked===delIds.length?'checked ':'')+'> '+t('เลือกทั้งหมด','全选','Select all')+'</label>'+(buyer?'<button type="button" class="cat-send" data-cat-send '+(picked?'':'disabled')+'>✅ '+t('ยืนยันส่ง Vendor','确认发给供应商','Confirm send to vendor')+' ('+picked+')</button>':'')+(buyer?'':'<button type="button" class="cat-send" data-cat-offer '+(picked?'':'disabled')+'>📤 '+t('ส่งเสนอ Offer','发送报价','Send as offer')+' ('+picked+')</button>')+'<button type="button" data-cat-del '+(picked?'':'disabled')+'>🗑 '+t('ลบที่เลือก','删除所选','Delete selected')+' ('+picked+')</button>':'')+'</div>';
  const ck=r=>canDel(r)?'<input type="checkbox" class="work-select cat-ck" data-cat-ck="'+esc(r.id)+'" '+(catSel.has(r.id)?'checked ':'')+'>':'<span></span>';
  return pdfPanel()+'<section class="card">'+bar+(rows.length?'<div class="cat-list">'+workflowItemList(rows,Date.now(),{as:'field',ck})+'</div>':'<p class="muted">'+t('ยังไม่มีรายการ — สแกนหรืออัปโหลดไฟล์แล้วกดบันทึก รายการจะมาอยู่ที่นี่','暂无记录 — 扫描或上传文件并保存后会显示在这里','Nothing yet — scan or upload a file and save; items appear here.')+'</p>')+'</section>';
 }
@@ -2827,6 +2827,27 @@ document.addEventListener('click',async e=>{
  catSel.clear();selectedWork.clear();page='request';workFilter='all';workCompanyFilter='';workMonthFilter='';workPageNo=1;await fetchWork('request');
  if(skipped||bad)alert(t('ส่งแล้ว '+sent+' รายการ · ส่งไม่ได้ '+(skipped+bad)+' (ไม่มีรูป/ไม่พบ Vendor/เกิดข้อผิดพลาด) รายการเหล่านั้นยังอยู่ใน CATALOG','已发送 '+sent+' 项，未发送 '+(skipped+bad)+' 项（无图片/找不到供应商/出错），仍保留在 CATALOG','Sent '+sent+', not sent '+(skipped+bad)+' (no photo / vendor not found / error); they stay in CATALOG.'));
  message(t('ส่งไป REQUEST แล้ว '+sent+' รายการ'+(bad?' · ไม่สำเร็จ '+bad:''),'已发送到询价 '+sent+' 项'+(bad?'，失败 '+bad+' 项':''),'Sent '+sent+' items to REQUEST'+(bad?' · '+bad+' failed':'')));
+});
+document.addEventListener('click',async e=>{
+ const b=e.target.closest&&e.target.closest('[data-cat-offer]');if(!b||page!=='catalog'||b.disabled||workDemo||workIsBuyer())return;
+ const rows=workItems.filter(r=>catSel.has(r.id)&&vOwn(r)&&r.status==='captured');
+ const ok=rows.filter(r=>r.has_photo&&positiveNum(r.details?.cny)&&positiveInt(r.details?.qty));
+ const skipped=rows.length-ok.length;
+ if(!ok.length){const m=t('ส่งไม่ได้: รายการที่เลือกต้องมีรูป FOB และจำนวนก่อน','无法发送：所选项目需先填写图片、FOB 和数量','Cannot send: selected items need a photo, FOB and quantity first.');message(m);alert(m);return}
+ if(!confirm(t('ส่งเสนอ Offer '+ok.length+' รายการให้ HomePro ? รายการจะย้ายจาก CATALOG ไปอยู่ที่ OFFERS','确认向采购方发送 '+ok.length+' 项报价？项目将从目录移到报价','Send '+ok.length+' items to HomePro as offers? They move from CATALOG to OFFERS.')))return;
+ b.disabled=true;let sent=0,bad=0;
+ const toData=blob=>new Promise((res,rej)=>{const f=new FileReader();f.onload=()=>res(f.result);f.onerror=rej;f.readAsDataURL(blob)});
+ for(const r of ok){
+  try{
+   const pr=await fetch('/api/work/photo?id='+encodeURIComponent(r.id));if(!pr.ok)throw Error();const photo=await toData(await pr.blob());
+   const d=r.details||{};
+   await postWork('',{id:crypto.randomUUID(),kind:'offer',name:d.name,model:d.model||'',qty:positiveInt(d.qty),cny:positiveNum(d.cny),moq:positiveInt(d.moq)||undefined,note:d.note||undefined,other:d.other||undefined,photo});
+   await postWork('/action',{id:r.id,action:'delete'});sent++;
+  }catch{bad++}
+ }
+ catSel.clear();selectedWork.clear();page='offer';workFilter='all';workCompanyFilter='';workMonthFilter='';workPageNo=1;await fetchWork('offer');
+ if(skipped||bad)alert(t('ส่งแล้ว '+sent+' รายการ · ส่งไม่ได้ '+(skipped+bad)+' (ไม่มีรูป/FOB/จำนวน หรือเกิดข้อผิดพลาด) รายการเหล่านั้นยังอยู่ใน CATALOG','已发送 '+sent+' 项，未发送 '+(skipped+bad)+' 项，仍在目录中','Sent '+sent+', not sent '+(skipped+bad)+' (missing photo/FOB/qty or error); they stay in CATALOG'));
+ message(t('ส่งเสนอ Offer แล้ว '+sent+' รายการ','已发送报价 '+sent+' 项','Sent '+sent+' offers'));
 });
 document.addEventListener('click',async e=>{
  const b=e.target.closest&&e.target.closest('[data-cat-del]');if(!b||page!=='catalog'||b.disabled)return;
