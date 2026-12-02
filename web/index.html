@@ -2859,15 +2859,15 @@ function revBlock(row){
   if(!isBuyer&&cls==='rev-hp'&&isRq0&&keys?.[0]==='hpCny')return '';
   if(cls==='rev-vd'&&!showFinal)return '';
   const c=revCost(fobVal,saleVal),q=+qtyVal>0?+qtyVal:null;
-  const n=info.length+1,vals=[fobVal,qtyVal,saleVal],lab=['FOB ¥',t('จำนวน','数量','Qty'),t('ราคาขาย ฿','售价 ฿','Sale ฿')];
+  const hpView=!isBuyer&&cls==='rev-hp';const n=info.length+1,vals=[fobVal,qtyVal,saleVal],lab=['FOB ¥',t('จำนวน','数量','Qty'),t('ราคาขาย ฿','售价 ฿','Sale ฿')];
   const miss=[];(keys||[]).forEach((k,i)=>{if(i===2&&!isBuyer)return;if(roleKey(k)&&!(+vals[i]>0))miss.push(lab[i])});
   info.push({n,title,miss,fill:vals.some(v=>+v>0)});
   return '<div class="rev-row '+cls+'@@'+n+'@@"><i class="rev-n" aria-hidden="true">'+n+'</i><strong>'+title+'<small class="rev-note"> — '+note+'</small></strong><div class="rev-grid">'+
    cell('FOB ¥',fobHtml)+cell(t('จำนวน','数量','Qty'),qtyHtml)+
-   cell('LANDED ฿','<span>'+(c.landed!=null?'฿'+fmt(c.landed):'<span class="auto-ph">'+t('คำนวณอัตโนมัติ','自动计算','Auto-calculated')+'</span>')+'</span>')+
+   (hpView?'<div class="cell-blank" aria-hidden="true"></div>':cell('LANDED ฿','<span>'+(c.landed!=null?'฿'+fmt(c.landed):'<span class="auto-ph">'+t('คำนวณอัตโนมัติ','自动计算','Auto-calculated')+'</span>')+'</span>'))+
    (isBuyer?cell(t('ราคาขาย ฿','售价 ฿','Sale ฿'),saleHtml):'<div class="cell-blank" aria-hidden="true"></div>')+
    (isBuyer?cell('GP %','<span>'+(c.gp!=null?fmt(c.gp)+'%':'<span class="auto-ph">'+t('คำนวณอัตโนมัติ','自动计算','Auto-calculated')+'</span>')+'</span>'):'<div class="cell-blank" aria-hidden="true"></div>')+
-   cell(t('ยอดสั่ง ฿','订购金额 ฿','Order ฿'),'<span>'+(c.landed!=null&&q?'฿'+fmt(c.landed*q):'<span class="auto-ph">'+t('คำนวณอัตโนมัติ','自动计算','Auto-calculated')+'</span>')+'</span>')+
+   (hpView?'<div class="cell-blank" aria-hidden="true"></div>':cell(t('ยอดสั่ง ฿','订购金额 ฿','Order ฿'),'<span>'+(c.landed!=null&&q?'฿'+fmt(c.landed*q):'<span class="auto-ph">'+t('คำนวณอัตโนมัติ','自动计算','Auto-calculated')+'</span>')+'</span>'))+
   '</div></div>';
  };
  const reqMode=row.kind!=='field',isRq=row.kind==='request',qd=isRq?(d.quote??{}):d;
