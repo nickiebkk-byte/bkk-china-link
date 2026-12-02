@@ -2761,13 +2761,8 @@ function catalogPage(){
   (buyer?pick('cat-mc','MC',catMc,[['',t('ทุก MC','所有 MC','All MC')],['__none',t('ยังไม่ระบุ MC','未填 MC','No MC yet')],...mcs.map(m=>[m,m])]):'')+
   '<label class="cat-f cat-q"><span>'+t('ค้นหา','搜索','Search')+'</span><input name="cat-q" type="search" value="'+esc(catQ)+'" placeholder="'+t('ชื่อ / รุ่น','名称 / 型号','Name / model')+'"></label></div>'+
   '<div class="cat-bulk"><span class="cat-count">'+rows.length+' '+t('รายการ','项','items')+'</span>'+(delIds.length?'<label class="scan-all"><input type="checkbox" data-cat-all '+(picked&&picked===delIds.length?'checked ':'')+'> '+t('เลือกทั้งหมด','全选','Select all')+'</label><button type="button" data-cat-del '+(picked?'':'disabled')+'>🗑 '+t('ลบที่เลือก','删除所选','Delete selected')+' ('+picked+')</button>':'')+'</div>';
- const card=r=>{const d=r.details||{};return '<div class="cat-card">'+(canDel(r)?'<input type="checkbox" class="work-select cat-ck" data-cat-ck="'+esc(r.id)+'" '+(catSel.has(r.id)?'checked ':'')+'>':'<span></span>')+
-  '<div class="cat-pic">'+(r.has_photo?'<img loading="lazy" alt="" src="/api/work/photo?id='+encodeURIComponent(r.id)+'" onerror="this.remove()">':'')+'</div>'+
-  '<div class="cat-info"><b>'+esc(d.name||'—')+'</b>'+(d.model?' <small>'+esc(d.model)+'</small>':'')+
-  '<div class="cat-meta">'+(catVendorOf(r)?'<span>🏢 '+esc(catVendorOf(r))+'</span>':'')+(buyer&&d.mc?'<span class="pill ok">MC '+esc(d.mc)+'</span>':'')+'</div>'+
-  '<div class="cat-meta"><span class="pill">'+esc(workStatus(r.status))+'</span>'+(d.qty?'<span>'+t('จำนวนที่ต้องการ','所需数量','Requested quantity')+' '+fmt(d.qty)+' PCS</span>':'')+(r.due?'<span>'+t('ครบกำหนด','截止','Due')+' '+esc(r.due)+'</span>':'')+(overdueWork(r,Date.now())?'<span class="pill warn">'+t('เกินกำหนด','已逾期','Overdue')+'</span>':'')+'</div>'+'<div class="cat-meta">'+(d.cny?'<span>¥ '+fmt(d.cny)+'</span>':'')+(d.moq?'<span>MOQ '+fmt(d.moq)+'</span>':'')+'</div>'+
-  (d.other?'<details class="cat-more"><summary>'+t('รายละเอียดอื่นๆ','其他信息','Other info')+'</summary><p>'+esc(d.other)+'</p></details>':'')+'</div></div>'};
- return pdfPanel()+'<section class="card">'+bar+(rows.length?'<div class="cat-list">'+rows.map(card).join('')+'</div>':'<p class="muted">'+t('ยังไม่มีรายการ — สแกนหรืออัปโหลดไฟล์แล้วกดบันทึก รายการจะมาอยู่ที่นี่','暂无记录 — 扫描或上传文件并保存后会显示在这里','Nothing yet — scan or upload a file and save; items appear here.')+'</p>')+'</section>';
+ const ck=r=>canDel(r)?'<input type="checkbox" class="work-select cat-ck" data-cat-ck="'+esc(r.id)+'" '+(catSel.has(r.id)?'checked ':'')+'>':'<span></span>';
+ return pdfPanel()+'<section class="card">'+bar+(rows.length?'<div class="cat-list">'+workflowItemList(rows,Date.now(),{as:'field',ck})+'</div>':'<p class="muted">'+t('ยังไม่มีรายการ — สแกนหรืออัปโหลดไฟล์แล้วกดบันทึก รายการจะมาอยู่ที่นี่','暂无记录 — 扫描或上传文件并保存后会显示在这里','Nothing yet — scan or upload a file and save; items appear here.')+'</p>')+'</section>';
 }
 document.addEventListener('change',e=>{
  if(page!=='catalog')return;const el=e.target;
@@ -2881,7 +2876,7 @@ function workflowItemList(rows,now,opts={}){
   const mktBox=()=>'<input class="work-sale-input" type="text" inputmode="decimal" data-market-id="'+esc(row.id)+'" value="'+esc(d.market??'')+'" aria-label="'+t('ราคาตลาด ฿','市场价 ฿','Market price ฿')+'" placeholder="฿">';
   const landedBox=()=>cost.landed!=null?'฿'+fmt(cost.landed):'<span class="auto-ph">'+t('คำนวณอัตโนมัติ','自动计算','Auto-calculated')+'</span>';
   const status=(row.kind==='request'||row.kind==='offer'||(row.kind==='field'&&!finishedWork(row.status)))&&reqStatus(row)||(overdueWork(row,now)?t('เกินกำหนด','已逾期','Overdue'):workStatus(row.status));
-  return '<div class="work-list-entry">'+(selectable&&canSel(row)?'<input class="work-select" type="checkbox" data-work-select="'+esc(row.id)+'" aria-label="'+esc(row.reference_number??d.name)+'" '+(selectedWork.has(row.id)?'checked ':'')+(!canSelectWork(row)||workBatchBusy?'disabled':'')+'>':expBox(row.id,'work-select'))+
+  return '<div class="work-list-entry">'+(opts.ck?opts.ck(row):selectable&&canSel(row)?'<input class="work-select" type="checkbox" data-work-select="'+esc(row.id)+'" aria-label="'+esc(row.reference_number??d.name)+'" '+(selectedWork.has(row.id)?'checked ':'')+(!canSelectWork(row)||workBatchBusy?'disabled':'')+'>':expBox(row.id,'work-select'))+
    '<details class="work-model"><summary class="work-list-line">'+
    '<span class="work-reference">'+esc(row.reference_number??'—')+(workIsBuyer()&&!workDemo?'<input class="work-mc-input" type="text" maxlength="40" list="wl-mc-list" data-mc-id="'+esc(row.id)+'" value="'+esc(d.mc??'')+'" placeholder="MC" aria-label="MC">':(d.mc?'<small class="work-mc-text">MC '+esc(d.mc)+'</small>':''))+'</span>'+'<span class="work-thumb'+(row.has_photo?' has-img':'')+'"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5 12 12l9-4.5M12 12v9"/></svg>'+((row.has_photo||row.has_quote_photo)?'<img src="/api/work/photo?id='+encodeURIComponent(row.id)+(row.has_photo?'':'&type=quote')+'" loading="lazy" alt="" onerror="this.parentNode.classList.remove(\'has-img\');this.remove()">':'')+'</span>'+
    '<span class="work-model-name" title="'+esc([d.name,d.model].filter(Boolean).join(' · '))+'">'+esc(d.name)+(d.model?' <small>· '+esc(d.model)+'</small>':'')+((isField||((pg==='offer'||pg==='request')&&!opts.as))&&(d.vendor||row.company)?'<small class="work-vendor">'+esc(d.vendor||row.company)+'</small>':'')+'</span>'+
@@ -2892,8 +2887,8 @@ function workflowItemList(rows,now,opts={}){
  }).join('');
  const available=pageRows.filter(canSel);
  return (opts.as&&!opts.sel?'':opts.sel?tabBatchBar(rows)+workCompareCard(rows):workBatchForm(rows)+workCompareCard(rows))+'<div class="work-list work-list-selectable'+'"><div class="work-list-entry work-list-header">'+
-  (selectable&&available.length?'<input class="work-select" type="checkbox" data-work-select-all aria-label="'+t('เลือกทุกรายการที่ทำได้ในหน้านี้','选择当前页可操作的全部记录','Select all actionable rows on this page')+'" '+(available.length&&available.every(r=>selectedWork.has(r.id))?'checked ':'')+(!available.length||workBatchBusy?'disabled':'')+'>':'')+
-  '<div class="work-list-line work-list-head" aria-hidden="true">'+(headers.map(h=>'<span>'+h+'</span>').join(''))+'<span></span></div></div>'+list+'</div>'+pager;
+  (!opts.ck&&selectable&&available.length?'<input class="work-select" type="checkbox" data-work-select-all aria-label="'+t('เลือกทุกรายการที่ทำได้ในหน้านี้','选择当前页可操作的全部记录','Select all actionable rows on this page')+'" '+(available.length&&available.every(r=>selectedWork.has(r.id))?'checked ':'')+(!available.length||workBatchBusy?'disabled':'')+'>':'')+
+  (opts.ck?'<span></span>':'')+'<div class="work-list-line work-list-head" aria-hidden="true">'+(headers.map(h=>'<span>'+h+'</span>').join(''))+'<span></span></div></div>'+list+'</div>'+pager;
 }
 function migrateCard(){
  if(page!=='field'||!workIsBuyer()||!saved.length)return '';
