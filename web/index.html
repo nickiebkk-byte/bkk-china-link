@@ -2865,7 +2865,7 @@ function revBlock(row){
   if(cls==='rev-vd'&&!showFinal)return '';
   const c=revCost(fobVal,saleVal),q=+qtyVal>0?+qtyVal:null;
   const hpView=!isBuyer&&cls==='rev-hp';const n=info.length+1,vals=[fobVal,qtyVal,saleVal],lab=['FOB ¥',t('จำนวน','数量','Qty'),t('ราคาขาย ฿','售价 ฿','Sale ฿')];
-  const miss=[];(keys||[]).forEach((k,i)=>{if(i===2&&!isBuyer)return;if(roleKey(k)&&!(+vals[i]>0))miss.push(lab[i])});
+  const miss=[];(keys||[]).forEach((k,i)=>{if(i===2&&(!isBuyer||cls==='rev-shop'))return;if(roleKey(k)&&!(+vals[i]>0))miss.push(lab[i])});
   info.push({n,title,miss,fill:vals.some(v=>+v>0)});
   return '<div class="rev-row '+cls+'@@'+n+'@@"><i class="rev-n" aria-hidden="true">'+n+'</i><strong>'+title+'<small class="rev-note"> — '+note+'</small></strong><div class="rev-grid">'+
    cell('FOB ¥',fobHtml)+cell(t('จำนวน','数量','Qty'),qtyHtml)+
