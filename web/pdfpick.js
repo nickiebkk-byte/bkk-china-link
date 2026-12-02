@@ -36,7 +36,7 @@ function clearSel(){S.rect=null;const s=$('.pp-sel');if(s)s.hidden=true;hint()}
 function hint(){$('.pp-hint').textContent=S.rect?t('ใช้กรอบที่ลากเป็นรูปของรุ่นนี้','将使用框选区域作为图片','The selected area will be the model photo'):t('ไม่ลากกรอบ = ใช้ทั้งหน้าเป็นรูป · กด ✂ เพื่อลากกรอบรอบรุ่นที่ต้องการ','不框选 = 使用整页；点 ✂ 框选所需型号','No area = whole page is used · tap ✂ to draw a box around the model')}
 function tray(){
  $('.pp-n').textContent=S.picks.length;
- $('.pp-tray').innerHTML=S.picks.map((p,i)=>'<span class="pp-chip"><img alt="" src="'+p.photo+'"><i>'+esc(p.name)+(p.model?' · '+esc(p.model):'')+'</i><button type="button" data-pp-del="'+i+'" aria-label="Remove">✕</button></span>').join('');
+ $('.pp-tray').innerHTML=S.picks.map((p,i)=>'<span class="pp-chip"><img alt="" src="'+p.photo+'"><i>'+esc(p.name)+(p.model?' · '+esc(p.model):'')+(p.cny?' · ¥'+esc(p.cny):'')+'</i><button type="button" data-pp-del="'+i+'" aria-label="Remove">✕</button></span>').join('');
 }
 function cropPhoto(){
  const cv=$('.pp-canvas');let x=0,y=0,w=cv.width,h=cv.height;
@@ -54,9 +54,9 @@ function ask(html,ok){
  m.querySelector('input,select')?.focus();
 }
 function addPick(){
- ask('<label>'+t('ชื่อสินค้า *','商品名称 *','Product name *')+'<input name="name" required maxlength="300"></label><label>'+t('รุ่น','型号','Model')+'<input name="model" maxlength="300"></label><label>'+t('จำนวนที่ต้องการ (ชิ้น)','数量（件）','Quantity (pcs)')+'<input name="qty" type="number" min="1" inputmode="numeric"></label>',f=>{
+ ask('<label>'+t('ชื่อสินค้า *','商品名称 *','Product name *')+'<input name="name" required maxlength="300"></label><label>'+t('รุ่น','型号','Model')+'<input name="model" maxlength="300"></label><label>'+t('จำนวนที่ต้องการ (ชิ้น)','数量（件）','Quantity (pcs)')+'<input name="qty" type="number" min="1" inputmode="numeric"></label>'+(workIsBuyer()?'':'<label>FOB ¥<input name="cny" type="number" min="0.01" step="any" inputmode="decimal"></label>'),f=>{
   if(!String(f.name||'').trim())return false;
-  S.picks.push({name:f.name.trim(),model:(f.model||'').trim(),qty:Math.round(Number(f.qty))||null,photo:cropPhoto(),page:S.page});tray();clearSel();
+  S.picks.push({name:f.name.trim(),model:(f.model||'').trim(),qty:Math.round(Number(f.qty))||null,cny:Number(f.cny)>0?Number(f.cny):null,photo:cropPhoto(),page:S.page});tray();clearSel();
  });
 }
 function sendPicks(){
@@ -66,7 +66,7 @@ function sendPicks(){
   const btn=$('[data-pp=send]');btn.disabled=true;let ok=0,bad=0;const left=[];
   (async()=>{
    for(const p of S.picks){
-    try{await postWork('',{id:crypto.randomUUID(),kind:'field',name:p.name,model:p.model,qty:p.qty||undefined,source:'upload',file:S.name,photo:p.photo});ok++}catch{bad++;left.push(p)}
+    try{await postWork('',{id:crypto.randomUUID(),kind:'field',name:p.name,model:p.model,qty:p.qty||undefined,cny:p.cny||undefined,source:'upload',file:S.name,photo:p.photo});ok++}catch{bad++;left.push(p)}
    }
    S.picks=left;tray();btn.disabled=false;
    message(t('เก็บเข้า CATALOG แล้ว '+ok+' รุ่น'+(bad?' · ไม่สำเร็จ '+bad:''),'已存入 CATALOG '+ok+' 个型号'+(bad?'，失败 '+bad:''),'Saved '+ok+' models to CATALOG'+(bad?' · '+bad+' failed':'')));
