@@ -8,7 +8,7 @@ async function ensureFiles(db){
  await db.prepare('CREATE TABLE IF NOT EXISTS stored_chunk (file_id TEXT NOT NULL, n INTEGER NOT NULL, data TEXT NOT NULL, PRIMARY KEY (file_id,n))').run();
  filesReady=true;
 }
-async function filesAPI({request,url,db,member,userId,json,trip}){
+async function filesAPI({request,url,db,member,userId,json,trip,owner=false}){
  if(member?.status!=='approved')return json({error:'forbidden'},403);
  await ensureFiles(db);
  const buyer=member.role==='homepro',company=member.company_id;
@@ -17,7 +17,7 @@ async function filesAPI({request,url,db,member,userId,json,trip}){
  const fileOf=id=>db.prepare('SELECT f.* FROM stored_file f WHERE f.id=? AND (?=\'ALL\' OR f.trip_id=?)'+scope).bind(id,trip.id,trip.id,...(buyer?[]:[company])).first();
  if(request.method==='GET'&&url.pathname==='/api/files'){
   const {results}=await db.prepare('SELECT f.id,f.name,f.size,f.created,f.author_id,f.company_id,c.name AS company FROM stored_file f LEFT JOIN companies c ON c.id=f.company_id WHERE f.done=1 AND (?=\'ALL\' OR f.trip_id=?)'+scope+' ORDER BY f.created DESC').bind(trip.id,trip.id,...(buyer?[]:[company])).all();
-  return json({files:(results??[]).map(f=>({id:f.id,name:f.name,size:f.size,created:f.created,company:f.company||'',can_delete:!all&&(buyer||f.author_id===userId)})),max:FILE_MAX,chunk:FILE_CHUNK_RAW});
+  return json({files:(results??[]).map(f=>({id:f.id,name:f.name,size:f.size,created:f.created,company:f.company||'',can_delete:all?owner:(buyer||f.author_id===userId)})),max:FILE_MAX,chunk:FILE_CHUNK_RAW});
  }
  if(request.method==='GET'&&url.pathname==='/api/files/get'){
   const f=await fileOf(url.searchParams.get('id')??'');
@@ -33,7 +33,6 @@ async function filesAPI({request,url,db,member,userId,json,trip}){
   return new Response(stream,{headers:{'Content-Type':'application/pdf','Content-Length':String(f.size),'Content-Disposition':"inline; filename*=UTF-8''"+safe,'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}});
  }
  if(request.method!=='POST'||request.headers.get('Origin')!==url.origin||!request.headers.get('Content-Type')?.startsWith('application/json'))return json({error:'forbidden'},403);
- if(all)return json({error:'all_readonly'},403);
  const raw=await request.text();
  if(raw.length>FILE_CHUNK_B64+2000)return json({error:'invalid'},413);
  let data;try{data=JSON.parse(raw)}catch{return json({error:'invalid'},400)}

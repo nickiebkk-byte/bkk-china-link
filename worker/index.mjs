@@ -83,13 +83,23 @@ export default {
    if(['/api/commercial','/api/delivery','/api/sales','/api/kl','/api/wishlist','/api/wishlist/items','/api/wishlist/photo','/api/wishlist/sent'].includes(url.pathname)||url.pathname.startsWith('/api/pi/')||url.pathname==='/api/files'||url.pathname.startsWith('/api/files/')||url.pathname==='/api/work'||url.pathname.startsWith('/api/work/')||(url.pathname.startsWith('/api/chat')&&url.pathname!=='/api/chat/image')){
     if(member?.status!=='approved')return json({error:'forbidden'},403);
     const found=await resolveTrip({request,db,member,owner,env});
-    if(found.trip?.all&&!(request.method==='GET'&&(url.pathname==='/api/commercial'||(url.pathname.startsWith('/api/work')&&url.pathname!=='/api/work/rates')||url.pathname==='/api/files'||url.pathname==='/api/files/get')))return json({error:'all_readonly'},403);
+    if(found.trip?.all&&!(request.method==='GET'&&(url.pathname==='/api/commercial'||(url.pathname.startsWith('/api/work')&&url.pathname!=='/api/work/rates')||url.pathname==='/api/files'||url.pathname==='/api/files/get'))){
+     // Admin (owner) may change anything from the ALL view: an existing row/file keeps its own vendor, a new one goes to the vendor named in X-Vd.
+     if(!owner||request.method==='GET')return json({error:'all_readonly'},403);
+     let tid=null;
+     try{const d=await request.clone().json();const rid=typeof d?.id==='string'?d.id:'';if(rid){tid=(await db.prepare('SELECT trip_id FROM sourcing_work WHERE id=?').bind(rid).first())?.trip_id||null;if(!tid){try{tid=(await db.prepare('SELECT trip_id FROM stored_file WHERE id=?').bind(rid).first())?.trip_id||null}catch{}}}}catch{}
+     tid=tid||request.headers.get('X-Vd');
+     if(!tid||!/^vd-[A-Za-z0-9-]{1,64}$/.test(tid))return json({error:'pick_vendor'},409);
+     const t2=await db.prepare('SELECT id,name,status,fx,fee FROM trips WHERE id=?').bind(tid).first();
+     if(!t2)return json({error:'pick_vendor'},409);
+     found.trip=t2;
+    }
     if(!found.trip)return json({error:found.error},found.error==='trip_required'?409:403);
     trip=found.trip;
     if(request.method!=='GET'&&trip.status==='closed'&&!owner)return json({error:'trip_closed'},403);
    }
    if(url.pathname==='/api/chat'||url.pathname.startsWith('/api/chat/'))return await chatAPI({request,url,db,member,userId,email,json,owner,trip});
-   if(url.pathname==='/api/files'||url.pathname.startsWith('/api/files/'))return await filesAPI({request,url,db,member,userId,json,trip});
+   if(url.pathname==='/api/files'||url.pathname.startsWith('/api/files/'))return await filesAPI({request,url,db,member,userId,json,trip,owner});
    if(url.pathname.startsWith('/api/pi/'))return await piAPI({request,url,db,member,userId,json,owner,trip});
    if(url.pathname.startsWith('/api/wishlist'))return await wishAPI({request,url,db,member,json,trip});
    if(url.pathname==='/api/kl')return await klAPI({request,url,db,member,json,trip});

@@ -1267,7 +1267,7 @@ function render(){
  by('account').hidden=approved&&!accountOpen;
  if(approved&&!accountOpen){document.body.classList.remove('lg-on');by('account').parentElement.classList.remove('lg-mode')}
  if(!approved||accountOpen)renderAccount();
-  by('nav').innerHTML=!approved?'':Object.entries({...(accountState.member.role==='homepro'?{wishlist:menus.wishlist}:{}),catalog:catalogMenu,field:workMenus.field,scan:menus.scan,offer:workMenus.offer,request:workMenus.request}).map(([id,label])=>'<button data-page="'+id+'" class="'+(page===id&&!accountOpen?'active':'')+'">'+navFace(id,id==='offers'&&accountState.member.role==='homepro'?t('ข้อเสนอจาก Vendor','供应商报价','Vendor offers'):t(...label))+pendBadge(id)+'</button>').join('')+(approved?'<button data-settings="1" class="'+(accountOpen?'active':'')+'">'+navFace('settings',t('การตั้งค่า','设置','Settings'))+'</button>':'');
+  by('nav').innerHTML=!approved?'':Object.entries({...(accountState.member.role==='homepro'?{wishlist:menus.wishlist}:{}),dashboard:dashboardLabel,catalog:catalogMenu,field:workMenus.field,scan:menus.scan,offer:workMenus.offer,request:workMenus.request}).map(([id,label])=>'<button data-page="'+id+'" class="'+(page===id&&!accountOpen?'active':'')+'">'+navFace(id,id==='offers'&&accountState.member.role==='homepro'?t('ข้อเสนอจาก Vendor','供应商报价','Vendor offers'):t(...label))+pendBadge(id)+'</button>').join('')+(approved?'<button data-settings="1" class="'+(accountOpen?'active':'')+'">'+navFace('settings',t('การตั้งค่า','设置','Settings'))+'</button>':'');
  by('account-menu').hidden=!approved;by('account-menu').className='account-top'+(accountOpen?' active':'');by('account-menu').innerHTML=navFace('account',accountState.owner?'Admin':t('บัญชี','账户','Account'));by('account-menu').setAttribute('aria-label',accountState.owner?'Admin':t('บัญชี','账户','Account'));
  if(!approved||accountOpen)return;
  pendTouch();pendBar();
@@ -1276,7 +1276,7 @@ function render(){
  by('title').textContent=page==='offers'&&accountState.member.role==='homepro'?t('ข้อเสนอจาก Vendor','供应商报价','Vendor offers'):t(...(page==='commercial'?commercialMenu:page==='dashboard'?dashboardLabel:page==='catalog'?catalogMenu:page==='artwork'?artworkMenu:workMenus[page]??lifecycleMenus[page]??menus[page]));
  by('subtitle').textContent=page==='commercial'?'':(page==='artwork'||page==='dashboard'||page==='catalog'||page==='wishlist'||Object.hasOwn(workMenus,page)||Object.hasOwn(lifecycleMenus,page))?'':page==='market'?t('เพดานต่อราคาและหลักฐานตลาด','采购上限及市场证据','Buy ceilings and market evidence'):page==='offers'?t('ดูรายการสินค้า รูป และสถานะการตรวจ','查看商品、照片及审核状态','View products, photos and review status'):page==='scan'?t('หนึ่งภาพ หลายรุ่น ตรวจข้อมูลทีละรายการแล้วบันทึกพร้อมกัน','一张照片录入多个型号，逐项核对后批量保存',"Review multiple models from one photo, then save them together."):page==='plan'?t('กำหนดโจทย์ที่ทีมจัดหาต้องนำกลับมา','定义采购目标与要求',"Tell the sourcing team what to look for."):t('เทียบข้อเสนอจากหลายร้านด้วยสมมติฐานเดียวกัน','按相同条件比较不同供应商',"Compare suppliers using the same assumptions.");
  const previous=by('viewport'), position=previous?[previous.scrollLeft,previous.scrollTop]:null;
- by('app').innerHTML=page==='commercial'?commercialPage():page==='wishlist'?wishlistPage():page==='dashboard'?dashboardPage():page==='catalog'?catalogPage():page==='artwork'?artworkPage():Object.hasOwn(workMenus,page)?workflowPage():Object.hasOwn(lifecycleMenus,page)?lifecyclePage():page==='scan'?scan():page==='plan'?plan():page==='offers'?sharedOffers():page==='market'?marketPage():compare();
+ by('app').innerHTML=vdTargetBar()+(page==='commercial'?commercialPage():page==='wishlist'?wishlistPage():page==='dashboard'?dashboardPage():page==='catalog'?catalogPage():page==='artwork'?artworkPage():Object.hasOwn(workMenus,page)?workflowPage():Object.hasOwn(lifecycleMenus,page)?lifecyclePage():page==='scan'?scan():page==='plan'?plan():page==='offers'?sharedOffers():page==='market'?marketPage():compare());
  if(page==='plan')by('app').insertAdjacentHTML('afterbegin','<div class="buttons" style="margin-bottom:12px"><button data-page="field">'+t('รายการสินค้า','商品清单','Product list')+'</button><button data-page="scan">'+t('สแกนหลายรุ่น','批量扫描','Batch scan')+'</button><button data-page="plan">'+t('แผนในเครื่อง','本地计划','Local plans')+'</button></div>');
  if(position&&by('viewport'))by('viewport').scrollTo(...position);
 }
@@ -2681,12 +2681,19 @@ function workBatchForm(rows){
 }
 
 const catSel=new Set();let catVendor='',catMc='',catQ='';
+function vdTargetBar(){
+ if(curTrip()!=='ALL'||accountState?.owner!==true)return '';
+ const list=window.__vds||[];let cur='';try{cur=localStorage.getItem('china-target-vd')||''}catch{}
+ if(cur&&!list.some(v=>v.id===cur))cur='';
+ return '<div class="vd-target"><label>🏢 '+t('สร้างใหม่ใน Vendor','新建到供应商','Create in vendor')+'<select name="vd-target"><option value="">'+t('— เลือก Vendor —','— 选择供应商 —','— Select vendor —')+'</option>'+list.map(v=>'<option value="'+esc(v.id)+'" '+(v.id===cur?'selected':'')+'>'+esc(v.name)+'</option>').join('')+'</select></label><small>'+t('ลบ/แก้/อนุมัติของเดิมได้เลย ส่วนการสร้างใหม่จะเข้า Vendor ที่เลือก','可直接修改/删除/审批现有内容；新建内容将进入所选供应商','Edit, delete and approve existing items directly; new items go to the selected vendor')+'</small></div>';
+}
+document.addEventListener('change',e=>{if(e.target.name==='vd-target'){try{localStorage.setItem('china-target-vd',e.target.value)}catch{}}});
 const curTrip=()=>{try{return localStorage.getItem('china-trip')||''}catch{return ''}};
 let pdfFiles=[],pdfBusy='',pdfMax=25*1024*1024;
 const fmtSize=n=>n>=1048576?(n/1048576).toFixed(1)+' MB':Math.max(1,Math.round(n/1024))+' KB';
 async function loadPdfFiles(){try{const res=await fetch('/api/files',{cache:'no-store'});if(res.ok){const d=await res.json();pdfFiles=d.files||[];pdfMax=d.max||pdfMax}}catch{}if(page==='catalog')render()}
 function pdfPanel(){
- const inAll=curTrip()==='ALL';
+ const inAll=curTrip()==='ALL'&&accountState?.owner!==true;
  return '<section class="card pdf-card"><h2>📄 '+t('ไฟล์ PDF ที่เก็บไว้','已存档的 PDF','Stored PDF files')+' <small>('+pdfFiles.length+')</small></h2>'+
   (inAll?'<p class="muted">'+t('โหมดทุก VD อ่านอย่างเดียว — เข้า Vendor ที่ต้องการเพื่ออัปโหลด','全部模式为只读 — 请进入某个供应商后上传','All-vendor mode is read-only — open a vendor to upload.')+'</p>':
    '<label class="button pdf-up'+(pdfBusy?' disabled':'')+'">⬆ '+t('อัปโหลด PDF เก็บไว้','上传 PDF 存档','Upload PDF to keep')+'<input id="pdfStore" type="file" accept="application/pdf,.pdf" hidden '+(pdfBusy?'disabled':'')+'></label>'+(pdfBusy?'<p class="muted">'+esc(pdfBusy)+'</p>':'<small class="muted">'+t('ไม่เกิน '+Math.round(pdfMax/1048576)+' MB ต่อไฟล์','每个文件不超过 '+Math.round(pdfMax/1048576)+' MB','Up to '+Math.round(pdfMax/1048576)+' MB per file')+'</small>'))+
@@ -2699,7 +2706,7 @@ async function storePdf(file){
  const post=async(path,body)=>{const res=await fetch('/api/files/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const d=await res.json().catch(()=>({}));if(!res.ok)throw Error(d.error||'failed');return d};
  try{
   pdfBusy=t('กำลังเริ่มอัปโหลด…','开始上传…','Starting upload…');render();
-  const st=await post('start',{name:file.name,size:file.size,companyId:/^vd-/.test(curTrip())?curTrip().slice(3):undefined});
+  const st=await post('start',{name:file.name,size:file.size,companyId:(()=>{let v=curTrip();if(v==='ALL'){try{v=localStorage.getItem('china-target-vd')||''}catch{v=''}}return /^vd-/.test(v)?v.slice(3):undefined})()});
   const buf=new Uint8Array(await file.arrayBuffer());
   for(let n=0;n<st.chunks;n++){
    const part=buf.subarray(n*st.chunk,Math.min(buf.length,(n+1)*st.chunk));let bin='';
@@ -4454,9 +4461,9 @@ addEventListener('submit',e=>{const f=e.target,b=e.submitter;if(!b||!ACT.include
  window.fetch=(input,init)=>{
   const url=typeof input==='string'?input:input?.url||'';
   const api=url.startsWith('/api/');
-  if(api&&tripId){const h=new Headers(init?.headers||{});h.set('X-Trip',tripId);init={...(init||{}),headers:h}}
+  if(api&&tripId){const h=new Headers(init?.headers||{});h.set('X-Trip',tripId);if(tripId==='ALL'&&init?.method&&init.method!=='GET'){try{const v=localStorage.getItem('china-target-vd');if(v)h.set('X-Vd',v)}catch{}}init={...(init||{}),headers:h}}
   const p=nativeFetch(input,init);
-  if(api&&!url.startsWith('/api/trips'))p.then(res=>{if(res.status===403&&tripId==='ALL'&&init&&init.method&&init.method!=='GET'){try{window.alert(tx('กำลังดูทุก VD (อ่านอย่างเดียว) — กรุณากดเปลี่ยน Vendor แล้วเลือก Vendor ก่อนบันทึก','当前为全部供应商（只读）— 请先切换并选择一个供应商再保存','Viewing ALL VD (read-only) — switch to a vendor before saving'))}catch{}}if(res.status===409||res.status===403)res.clone().json().then(d=>{if(d&&(d.error==='trip_required'||d.error==='trip_forbidden')){tripId='';setCookie();openGate()}}).catch(()=>{})}).catch(()=>{});
+  if(api&&!url.startsWith('/api/trips'))p.then(res=>{if(res.status===409&&tripId==='ALL'&&init&&init.method&&init.method!=='GET'){res.clone().json().then(d=>{if(d?.error==='pick_vendor')window.alert(tx('เลือก Vendor ปลายทางที่แถบ "สร้างใหม่ใน Vendor" ด้านบนก่อน','请先在顶部“新建到供应商”中选择供应商','Choose the target vendor in the "Create in vendor" bar at the top first'))}).catch(()=>{})}if(res.status===403&&tripId==='ALL'&&init&&init.method&&init.method!=='GET'){try{window.alert(tx('กำลังดูทุก VD (อ่านอย่างเดียว) — กรุณากดเปลี่ยน Vendor แล้วเลือก Vendor ก่อนบันทึก','当前为全部供应商（只读）— 请先切换并选择一个供应商再保存','Viewing ALL VD (read-only) — switch to a vendor before saving'))}catch{}}if(res.status===409||res.status===403)res.clone().json().then(d=>{if(d&&(d.error==='trip_required'||d.error==='trip_forbidden')){tripId='';setCookie();openGate()}}).catch(()=>{})}).catch(()=>{});
   return p;
  };
  const tx=(th,zh,en)=>t(th,zh,en);
@@ -4514,7 +4521,8 @@ html:has(#trip-gate.on),html:has(#trip-gate.on) body{overflow:hidden!important}
 #trip-gate .tg-chip{min-height:0;padding:9px 16px;border-radius:999px;background:#fff!important;color:#141b34!important;box-shadow:none;font-weight:800;border:1px solid #e3e6f6}
 #trip-gate .tg-chip.on{background:#1b2338!important;color:#fff!important;border-color:#1b2338}
 #trip-gate .tg-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-#trip-gate .tg-vd{position:relative}#trip-gate .tg-vd-ck{position:absolute;left:8px;top:8px;width:22px;height:22px;pointer-events:none}#trip-gate .tg-vd-tools{display:inline-flex;gap:6px;margin-left:10px;flex-wrap:wrap}#trip-gate .tg-vd-tools button{font-size:13px;padding:5px 10px;border-radius:8px}#trip-gate .tg-vd-tools .danger{background:#c0392b;color:#fff}.pdf-card h2{margin:0 0 8px}.pdf-up{display:inline-flex;align-items:center;gap:6px;cursor:pointer}.pdf-up.disabled{opacity:.5;pointer-events:none}.pdf-list{display:grid;gap:8px;margin-top:10px}.pdf-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;gap:8px;border:1px solid var(--line);border-radius:12px;padding:8px;background:#fff}.pdf-info{min-width:0;overflow-wrap:anywhere;display:flex;flex-direction:column}.pdf-info small{color:var(--muted)}.pdf-open{padding:6px 12px;font-size:13px;border-radius:8px;text-decoration:none}.pdf-del{background:#fdecea!important;color:#c0392b!important;border:1px solid #f5b7b1!important;font-size:16px;padding:4px 8px;border-radius:8px;min-height:0}
+#trip-gate .tg-vd{position:relative}#trip-gate .tg-vd-ck{position:absolute;left:8px;top:8px;width:22px;height:22px;pointer-events:none}#trip-gate .tg-vd-tools{display:inline-flex;gap:6px;margin-left:10px;flex-wrap:wrap}#trip-gate .tg-vd-tools button{font-size:13px;padding:5px 10px;border-radius:8px}#trip-gate .tg-vd-tools .danger{background:#c0392b;color:#fff}.vd-target{display:flex;flex-direction:column;gap:4px;background:#fff7d6;border:1px solid #f1d36b;border-radius:12px;padding:8px 10px;margin-bottom:10px}.vd-target label{display:flex;align-items:center;gap:8px;font-weight:700;flex-wrap:wrap}.vd-target select{flex:1;min-width:140px}.vd-target small{color:#6b5a12}
+.pdf-card h2{margin:0 0 8px}.pdf-up{display:inline-flex;align-items:center;gap:6px;cursor:pointer}.pdf-up.disabled{opacity:.5;pointer-events:none}.pdf-list{display:grid;gap:8px;margin-top:10px}.pdf-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;gap:8px;border:1px solid var(--line);border-radius:12px;padding:8px;background:#fff}.pdf-info{min-width:0;overflow-wrap:anywhere;display:flex;flex-direction:column}.pdf-info small{color:var(--muted)}.pdf-open{padding:6px 12px;font-size:13px;border-radius:8px;text-decoration:none}.pdf-del{background:#fdecea!important;color:#c0392b!important;border:1px solid #f5b7b1!important;font-size:16px;padding:4px 8px;border-radius:8px;min-height:0}
 .cat-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-bottom:8px}.cat-f{display:flex;flex-direction:column;gap:2px;font-size:.8rem;min-width:0}.cat-f select,.cat-f input{width:100%;min-width:0}.cat-bulk{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:6px 0 10px}.cat-bulk button{font-size:13px;padding:6px 10px;border-radius:8px}.cat-count{font-weight:700}.cat-list{display:grid;gap:8px}.cat-card{display:grid;grid-template-columns:34px 76px minmax(0,1fr);align-items:center;gap:8px;border:1px solid var(--line);border-radius:12px;padding:8px;background:#fff}.cat-ck{justify-self:center;align-self:center}.cat-pic{width:76px;height:76px;border-radius:10px;background:#eef1f6;overflow:hidden;display:flex;align-items:center;justify-content:center}.cat-pic img{width:100%;height:100%;object-fit:contain}.cat-info{min-width:0;overflow-wrap:anywhere}.cat-meta{display:flex;flex-wrap:wrap;gap:6px;font-size:.82rem;margin-top:3px}.cat-more summary{font-size:.8rem;cursor:pointer;margin-top:3px}.cat-more p{margin:4px 0 0;font-size:.8rem}
 .scan-row{display:grid;grid-template-columns:40px minmax(0,1fr);align-items:center}.scan-row>.scan-sel{grid-column:1;grid-row:1;width:22px;height:22px;justify-self:center;align-self:center;margin:0}.scan-row>button{grid-column:2;grid-row:1;min-width:0}.scan-row>.detail{grid-column:1/-1;grid-row:2}.scan-bulk{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0;max-width:100%}.scan-bulk button{font-size:13px;padding:6px 10px;border-radius:8px;max-width:100%;white-space:normal}.scan-all{white-space:nowrap;display:inline-flex;align-items:center;gap:4px;font-size:13px}
 #trip-gate .tg-vdgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
@@ -4641,7 +4649,7 @@ html #trip-gate .tg-for-ico{width:44px!important}
   return {ok:res.ok,status:res.status,data};
  }
  window.addEventListener('ys-avatar',()=>{try{bar()}catch{}});
- async function loadTrips(){const r=await api('');if(r.ok){trips=(r.data.all?[{id:'ALL',name:'ALL',status:'open',joined:true,all:true}]:[]).concat(r.data.trips);loadedList=true}return r.ok}
+ async function loadTrips(){const r=await api('');if(r.ok){trips=(r.data.all?[{id:'ALL',name:'ALL',status:'open',joined:true,all:true}]:[]).concat(r.data.trips);window.__vds=r.data.trips;loadedList=true}return r.ok}
  const current=()=>trips.find(x=>x.id===tripId);
  const coverUrl=x=>'/api/trips/cover?id='+encodeURIComponent(x.id)+'&v='+x.cover_at;
  function bar(){

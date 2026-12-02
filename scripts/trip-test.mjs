@@ -9,9 +9,10 @@ const DB={prepare:stmt,async batch(l){const o=[];for(const s of l)o.push(await s
 const worker=(await import('data:text/javascript;base64,'+Buffer.from(readFileSync('dist/server/index.js')).toString('base64'))).default;
 const env={DB,AUTH_MODE:'dev',OWNER_EMAILS:'boss@example.com'};
 const origin='https://t.example';
-async function call(who,method,path,body,trip){
+async function call(who,method,path,body,trip,vd){
  const headers={'x-dev-user-email':who};
  if(trip)headers['X-Trip']=trip;
+ if(vd)headers['X-Vd']=vd;
  if(method==='POST'){headers.Origin=origin;headers['Content-Type']='application/json'}
  const res=await worker.fetch(new Request(origin+path,{method,headers,body:body&&JSON.stringify(body)}),env);
  return {status:res.status,data:(res.headers.get('content-type')||'').includes('json')?await res.json():null};
@@ -54,7 +55,12 @@ ok('HomePro saves into a vendor workspace',ra.status===200&&rb.status===200);
 let l=(await call(boss,'GET','/api/work?kind=field',null,A)).data.items;ok('workspace A shows only A data',l.length===1&&l[0].details.name==='Alpha item');
 l=(await call(boss,'GET','/api/work?kind=field',null,B)).data.items;ok('workspace B shows only B data',l.length===1&&l[0].details.name==='Beta item');
 l=(await call(boss,'GET','/api/work?kind=field',null,'ALL')).data.items;ok('ALL shows both vendors combined',l.length===2);
-r=await call(boss,'POST','/api/work',{kind:'field',id:id(),name:'x',model:'x',cny:1,companyId:cos['Alpha Home Co']},'ALL');ok('ALL is read-only (write → 403)',r.status===403&&r.data.error==='all_readonly');
+r=await call(hp2,'POST','/api/work',{kind:'field',id:id(),name:'x',model:'x',cny:1,companyId:cos['Alpha Home Co']},'ALL');ok('ALL is read-only for non-admin HomePro (write → 403)',r.status===403&&r.data.error==='all_readonly');
+r=await call(boss,'POST','/api/work',{kind:'field',id:id(),name:'x',model:'x',cny:1,companyId:cos['Alpha Home Co']},'ALL');ok('admin in ALL must name a vendor to create (409)',r.status===409&&r.data.error==='pick_vendor');
+const newId=id();r=await call(boss,'POST','/api/work',{kind:'field',id:newId,name:'Admin made',model:'x',cny:1,companyId:cos['Alpha Home Co']},'ALL','vd-'+cos['Alpha Home Co']);ok('admin in ALL creates into the chosen vendor',r.status===200||r.status===201);
+l=(await call(boss,'GET','/api/work?kind=field',null,A)).data.items;ok('created item lands in that vendor workspace',l.some(x=>x.id===newId));
+r=await call(boss,'POST','/api/work/action',{id:newId,action:'delete'},'ALL');ok('admin deletes an existing row from ALL without naming a vendor',r.status===200);
+l=(await call(boss,'GET','/api/work?kind=field',null,A)).data.items;ok('row is gone',!l.some(x=>x.id===newId));
 r=await call(boss,'GET','/api/kl',null,'ALL');ok('ALL only serves dashboards, not KL/PI/chat',r.status===403);
 l=(await call(va,'GET','/api/work?kind=field',null,A)).data.items;ok('vendor sees own rows, without HomePro-only fields',l.length===1&&l[0].details.cny===undefined);
 r=await call(boss,'GET','/api/commercial',null,'ALL');ok('combined commercial data for HomePro',r.status===200);
