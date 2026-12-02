@@ -1221,6 +1221,10 @@ html .rev-row.need{border:3px solid #FFD60A!important;box-shadow:0 0 0 3px rgba(
 html .rev-row.need .rev-n{animation:revbounce 1s ease-in-out infinite}
 @keyframes revbounce{0%,100%{transform:translateY(0)}50%{transform:translateY(10px)}}
 @media(prefers-reduced-motion:reduce){html .rev-row.need .rev-n{animation:none}}
+.rev-warn.rev-go{background:#EAFBD0;border-color:#7CC62F}
+.wa-ap.go{outline:3px solid #FFD60A;outline-offset:2px;animation:apgo 1.2s ease-in-out infinite}
+@keyframes apgo{50%{transform:scale(1.03)}}
+@media(prefers-reduced-motion:reduce){.wa-ap.go{animation:none}}
 .rev-warn{background:#fff;color:#0b1a5c;border:3px solid #FFD60A;border-radius:12px;padding:8px 12px;font-size:.82rem;line-height:1.35}
 </style>
 <header><strong class="brand" aria-label="BKK CHINA LINK"><img class="brand-logo" alt="BKK CHINA LINK" src="/login-assets/wordmark.webp?v=3"></strong><nav id="nav"></nav><button id="account-menu" class="account-top" hidden></button><select id="lang" aria-label="Language / ภาษา / 语言"><option value="th" lang="th">ไทย</option><option value="en" lang="en">English</option><option value="zh" lang="zh-Hans">中文</option></select></header>
@@ -2662,7 +2666,7 @@ function actionsRow(row){
  const photo=row.has_photo?'<a class="button wa-btn" target="_blank" rel="noopener" href="/api/work/photo?id='+encodeURIComponent(row.id)+'">'+ic('open-photo')+'<span>'+t('เปิดรูป','查看图片','Photo')+'</span></a>':'';
  const card=d.hasCard?'<a class="button wa-btn" target="_blank" rel="noopener" href="/api/work/photo?type=card&id='+encodeURIComponent(row.id)+'">'+ic('open-card')+'<span>'+t('นามบัตร','名片','Card')+'</span></a>':'';
  const del=(workIsBuyer()||(row.kind==='field'&&row.details?.upBy==='vendor'))?'<button type="button" class="button wa-btn wa-del" data-row-delete="'+esc(row.id)+'"'+(workDemo?' disabled':'')+'>'+ic('delete')+'<span>'+t('ลบ','删除','Delete')+'</span></button>':'';
- const ap=(k,label)=>'<button type="button" class="button wa-btn wa-ap'+(d[k+'Approved']?' active':'')+'" data-approve="'+k+'" data-approve-id="'+esc(row.id)+'" aria-pressed="'+(d[k+'Approved']?'true':'false')+'"'+(workDemo||(!accountState.owner&&(k==='hp')!==workIsBuyer())?' disabled':'')+'>'+ic('approve')+'<span>'+label+'</span></button>';
+ const ap=(k,label)=>'<button type="button" class="button wa-btn wa-ap'+(d[k+'Approved']?' active':'')+(k==='vd'&&!workIsBuyer()&&!d.vdApproved&&fobOk?' go':'')+'" data-approve="'+k+'" data-approve-id="'+esc(row.id)+'" aria-pressed="'+(d[k+'Approved']?'true':'false')+'"'+(workDemo||(!accountState.owner&&(k==='hp')!==workIsBuyer())?' disabled':'')+'>'+ic('approve')+'<span>'+label+'</span></button>';
  const second=photo+card+del;
  return (apReady?'<p class="wa-note"><b>'+t('Vendor ต้องกด Vendor Approve เพื่อยืนยันราคา Final ทุกครั้ง','供应商每次都必须点击 Vendor Approve 确认最终价格','Vendor must press Vendor Approve to confirm the final price every time')+'</b></p>':'')+((d.updBy||d.hpBy||d.vdBy)?'<p class="wa-by">'+(d.updBy?'<span>updated by <b>'+esc(d.updBy)+'</b></span>':'')+((d.hpBy&&workIsBuyer())?'<span>approved by <b>'+esc(d.hpBy)+'</b> (HomePro)</span>':'')+(d.vdBy?'<span>approved by <b>'+esc(d.vdBy)+'</b> (Vendor)</span>':'')+'</p>':'')+'<div class="wa-wrap"><div class="work-actions wa-row wa-top">'+(apReady?(workIsBuyer()?ap('hp','HomePro Approve'):'')+ap('vd','Vendor Approve'):'')+(workIsBuyer()&&!workDemo?'<button type="button" class="button wa-btn wa-sample'+(d.sampleReq?' active':'')+'" data-sample-id="'+esc(row.id)+'" aria-pressed="'+(d.sampleReq?'true':'false')+'"><span>'+t('ขอตัวอย่าง','索取样品','Request sample')+'</span></button>':'')+'</div>'+(second?'<div class="work-actions wa-row wa-sub">'+second+'</div>':'')+'</div>';
 }
@@ -2912,7 +2916,7 @@ function revBlock(row){
   const c=revCost(fobVal,saleVal),q=+qtyVal>0?+qtyVal:null;
   const hpView=!isBuyer;const n=info.length+1,vals=[fobVal,qtyVal,saleVal],lab=['FOB ¥',t('จำนวน','数量','Qty'),t('ราคาขาย ฿','售价 ฿','Sale ฿')];
   const miss=[];(keys||[]).forEach((k,i)=>{if(i===2&&(!isBuyer||cls==='rev-shop'))return;if(roleKey(k)&&!(+vals[i]>0))miss.push(lab[i])});
-  info.push({n,title,miss,fill:vals.some(v=>+v>0)});
+  info.push({n,title,miss,cls,fill:vals.some(v=>+v>0)});
   return '<div class="rev-row '+cls+'@@'+n+'@@"><i class="rev-n" aria-hidden="true">'+n+'</i><strong>'+title+'<small class="rev-note"> — '+note+'</small></strong><div class="rev-grid">'+
    cell('FOB ¥',fobHtml)+cell(t('จำนวน','数量','Qty'),qtyHtml)+
    (hpView?'<div class="cell-blank" aria-hidden="true"></div>':cell('LANDED ฿','<span>'+(c.landed!=null?'฿'+fmt(c.landed):'<span class="auto-ph">'+t('คำนวณอัตโนมัติ','自动计算','Auto-calculated')+'</span>')+'</span>'))+
@@ -2940,7 +2944,9 @@ function revBlock(row){
  const top=Math.max(0,...info.map((r,i)=>r.fill?i:0));
  const todo=info.filter(r=>r.miss.length);
  const warn=todo.length?'<div class="rev-warn" role="alert">⚠ '+t('ยังไม่ได้กรอก','尚未填写','Please fill in')+': '+todo.map(r=>'<b>'+r.n+'. '+esc(r.title)+'</b> ('+r.miss.join(', ')+')').join(' · ')+'</div>':'';
- return '<div class="work-rev">'+warn+body.replace(/@@(\d+)@@/g,(m,k)=>{const r=info[k-1];return (r.miss.length?' need':'')+(k-1<=top?' reached':'')})+'</div>';
+ const fin=info.find(r=>r.cls==='rev-vd'),goApprove=!isBuyer&&fin&&!fin.miss.length&&!d.vdApproved;
+ const hint=goApprove?'<div class="rev-warn rev-go" role="alert">✅ '+t('กรอก FINAL ครบแล้ว — กดปุ่ม Vendor Approve ด้านล่างเพื่อยืนยันราคา','FINAL 已填写完整 — 请点击下方 Vendor Approve 确认价格','FINAL is complete — press Vendor Approve below to confirm the price')+'</div>':'';
+ return '<div class="work-rev">'+warn+hint+body.replace(/@@(\d+)@@/g,(m,k)=>{const r=info[k-1];return (r.miss.length?' need':'')+(k-1<=top?' reached':'')})+'</div>';
 }
 function workCalcBar(){
  return '<section class="card calc-card"><div class="calc-bar">'+
