@@ -89,6 +89,7 @@ export default {
      let tid=null;
      try{const d=await request.clone().json();const rid=typeof d?.id==='string'?d.id:'';if(rid){tid=(await db.prepare('SELECT trip_id FROM sourcing_work WHERE id=?').bind(rid).first())?.trip_id||null;if(!tid){try{tid=(await db.prepare('SELECT trip_id FROM stored_file WHERE id=?').bind(rid).first())?.trip_id||null}catch{}}}}catch{}
      tid=tid||request.headers.get('X-Vd');
+     if(!tid&&url.pathname==='/api/work'){try{const d=await request.clone().json();if(d?.source==='upload'&&d?.kind==='field'&&typeof d.vendor==='string'&&d.vendor.trim())return await workflowAPI({request,url,db,member,userId,json,owner,trip:found.trip})}catch{}}
      if(!tid||!/^vd-[A-Za-z0-9-]{1,64}$/.test(tid))return json({error:'pick_vendor'},409);
      const t2=await db.prepare('SELECT id,name,status,fx,fee FROM trips WHERE id=?').bind(tid).first();
      if(!t2)return json({error:'pick_vendor'},409);

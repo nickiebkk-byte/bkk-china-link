@@ -57,6 +57,10 @@ l=(await call(boss,'GET','/api/work?kind=field',null,B)).data.items;ok('workspac
 l=(await call(boss,'GET','/api/work?kind=field',null,'ALL')).data.items;ok('ALL shows both vendors combined',l.length===2);
 r=await call(hp2,'POST','/api/work',{kind:'field',id:id(),name:'x',model:'x',cny:1,companyId:cos['Alpha Home Co']},'ALL');ok('ALL is read-only for non-admin HomePro (write → 403)',r.status===403&&r.data.error==='all_readonly');
 r=await call(boss,'POST','/api/work',{kind:'field',id:id(),name:'x',model:'x',cny:1,companyId:cos['Alpha Home Co']},'ALL');ok('admin in ALL must name a vendor to create (409)',r.status===409&&r.data.error==='pick_vendor');
+const upId=id();r=await call(boss,'POST','/api/work',{kind:'field',id:upId,name:'Catalog item',source:'upload',file:'c.pdf',vendor:'Brand New Vendor Co'},'ALL');ok('admin uploads with a typed NEW vendor from ALL (no target needed)',r.status===200&&/^vd-/.test(r.data.trip));
+const nvTrip=r.data.trip;r=await call(boss,'GET','/api/trips');ok('the new vendor appears in the vendor list',r.data.trips.some(x=>x.id===nvTrip&&x.name==='Brand New Vendor Co'));
+l=(await call(boss,'GET','/api/work?kind=field',null,nvTrip)).data.items;ok('the row lives in the new vendor workspace with its name',l.length===1&&l[0].details.vendor==='Brand New Vendor Co');
+r=await call(boss,'POST','/api/work',{kind:'field',id:id(),name:'Again',source:'upload',file:'c.pdf',vendor:'brand new vendor co'},A);ok('same name (any case) reuses the vendor and routes there even from another workspace',r.status===200&&r.data.trip===nvTrip);
 const newId=id();r=await call(boss,'POST','/api/work',{kind:'field',id:newId,name:'Admin made',model:'x',cny:1,companyId:cos['Alpha Home Co']},'ALL','vd-'+cos['Alpha Home Co']);ok('admin in ALL creates into the chosen vendor',r.status===200||r.status===201);
 l=(await call(boss,'GET','/api/work?kind=field',null,A)).data.items;ok('created item lands in that vendor workspace',l.some(x=>x.id===newId));
 r=await call(boss,'POST','/api/work/action',{id:newId,action:'delete'},'ALL');ok('admin deletes an existing row from ALL without naming a vendor',r.status===200);

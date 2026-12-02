@@ -81,17 +81,27 @@ async function workflowAPI({request,url,db,member,userId,json,owner=false,trip})
   const status=kind==='field'?'captured':kind==='offer'?'buyer':'vendor';
   const details={name,model,qty,cny,moq,note,...(data.wish===true&&kind==='request'?{wish:true,wishMc:workText(data.wishMc,40),wishSku:workAmount(data.wishSku,true)}:{}),...(kind==='offer'&&stock?{stock}:{}),vendor:workText(data.vendor,150),other:workText(data.other,600),shop:workText(data.shop),booth:workText(data.booth),flexible:workText(data.flexible,1000),trial:workAmount(data.trial,true),volume:workAmount(data.volume),...(upload?{src:'upload',upBy:member.role,upFile:workText(data.file,120),...(buyer&&workText(data.mc,40)?{mc:workText(data.mc,40)}:{})}:{})};
   if(upload&&!buyer)details.vendor=member.company||details.vendor;
+  // HomePro/Admin may type a vendor name: an existing vendor is reused, a new name creates the vendor, and the rows go into that vendor's workspace.
+  let wsId=trip.id;
+  if(upload&&buyer){
+   const vname=workText(data.vendor,150);
+   let c=await db.prepare('SELECT id,name FROM companies WHERE lower(name)=lower(?)').bind(vname).first();
+   if(!c){await db.prepare('INSERT INTO companies (id,name) VALUES (?,?) ON CONFLICT(name) DO NOTHING').bind(crypto.randomUUID(),vname).run();c=await db.prepare('SELECT id,name FROM companies WHERE lower(name)=lower(?)').bind(vname).first()}
+   if(!c)return json({error:'owner'},400);
+   await ensureVendorTrips(db);wsId='vd-'+c.id;details.vendor=c.name;
+  }
+  if(wsId==='ALL')return json({error:'pick_vendor'},409);
   if((kind==='request'||kind==='offer')&&buyer){const sale=workAmount(data.sale),landed=workAmount(data.landed);if(sale)details.sale=sale;if(landed)details.landed=landed;if(typeof data.gp==='number'&&data.gp>=0&&data.gp<100)details.gp=data.gp}
   if(kind==='field'&&data.card){if(!validPhoto(data.card)||data.card.length>600000)return json({error:'invalid'},400);details.card=data.card;if(data.cardOnly===true)details.cardOnly=true;const cn=workText(data.cardNote,300);if(cn)details.cardNote=cn}
   const id=/^[a-f0-9-]{36}$/.test(data.id??'')?data.id:crypto.randomUUID();
   const result=await db.prepare('INSERT INTO sourcing_work (id,kind,company_id,author_id,status,details,photo,history,created,touched,buyer_sent,due,trip_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING')
-   .bind(id,kind,companyId,userId,status,JSON.stringify(details),photo,JSON.stringify([event(status==='captured'?'capture':status==='buyer'?'quote':'send',kind==='offer'?{quote:{cny,qty,moq}}:{})]),now,now,kind==='request'?now:null,due,trip.id).run();
+   .bind(id,kind,companyId,userId,status,JSON.stringify(details),photo,JSON.stringify([event(status==='captured'?'capture':status==='buyer'?'quote':'send',kind==='offer'?{quote:{cny,qty,moq}}:{})]),now,now,kind==='request'?now:null,due,wsId).run();
   if(result.meta.changes){
    if(kind==='request'&&companyId)await ntfyNotify(db,'company:'+companyId,'Request ใหม่ / 新询价 / New request',name+' · '+qty+' pcs');
    else if(kind==='offer'&&!buyer)await ntfyNotify(db,'homepro','Offer ใหม่จาก Vendor / 供应商报价 / New vendor offer',name+(member.company?' · '+member.company:''));
    else if(kind==='offer'&&buyer&&companyId)await ntfyNotify(db,'company:'+companyId,'HomePro ส่งรายการ / 采购方发来 / HomePro sent an item',name);
   }
-  return result.meta.changes?json({id}):json({error:'conflict'},409);
+  return result.meta.changes?json({id,trip:wsId}):json({error:'conflict'},409);
  }
  if(url.pathname!=='/api/work/action')return json({error:'not_found'},404);
  const row=await rowById(data.id??'');

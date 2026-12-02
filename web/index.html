@@ -1292,7 +1292,7 @@ function vendorPicker(){
   return '<div class="vendor-pick"><label>'+t('บริษัท','公司','Company')+'<input name="vendorFixed" value="'+esc(m.company)+'" disabled></label></div>';
  }
  // HomePro: พิมพ์ชื่อบริษัทเจ้าของสินค้าเอง (บังคับเมื่อบันทึกรายการจากไฟล์)
- return '<div class="vendor-pick">'+input('vendor',t('ชื่อบริษัทเจ้าของสินค้า','商品所属公司名称','Product owner company')+(canUp()?' *':''),draft.vendor||'','text','maxlength="150" autocomplete="off"')+'</div>';
+ return '<div class="vendor-pick">'+input('vendor',t('ชื่อ Vendor (พิมพ์ชื่อใหม่ได้)','供应商名称（可输入新名称）','Vendor name (type a new one)')+(canUp()?' *':''),draft.vendor||'','text','maxlength="150" autocomplete="off" list="vd-names"')+'<datalist id="vd-names">'+(window.__vds||[]).map(v=>'<option value="'+esc(v.name)+'">').join('')+'</datalist><small class="muted">'+t('พิมพ์ชื่อใหม่ ระบบจะสร้าง Vendor นี้ให้และใส่ในทุกรายการที่เกี่ยวข้อง','输入新名称将自动创建该供应商，并出现在所有相关列表中','A new name creates this vendor and it appears in every related list')+'</small></div>';
 }
 function mcOptions(){
  try{return WL_MC.flatMap(g=>g.m.map(([c,n])=>[c,c+' · '+n]))}catch{return []}
@@ -1393,17 +1393,18 @@ async function saveAccepted(accepted,stay=false){
    if(!needVendor(accepted))return;
    if(draft.rows.length>1)draft.rows.forEach(r=>{r.multi=true});
    const btn=document.querySelector('[data-action=save]');if(btn)btn.disabled=true;
-   let done=0,lastErr='';const failed=[];
+   let done=0,lastErr='',lastTrip='';const failed=[];
    for(const r of accepted){
     if(!r.name){failed.push(r);continue}
     try{
      r.token??=uid();
-     await postWork('',{id:r.token,kind:'field',name:r.name,model:r.model,qty:positiveInt(r.pcs),cny:positiveNum(r.cny),moq:positiveInt(r.moq)||undefined,mc:isHP()&&r.mc?r.mc:undefined,source:r.src==='upload'?'upload':undefined,file:r.src==='upload'?r.file:undefined,other:r.other||undefined,vendor:draft.vendor,shop:draft.shop,booth:draft.booth,photo:r.img?r.img:draft.photo?(r.multi?await cropProduct(draft.photo,r):draft.photo):undefined,card:draft.card||undefined,cardNote:draft.card?draft.cardNote||undefined:undefined});
-     done++;r.saved=true;
+     const saved=await postWork('',{id:r.token,kind:'field',name:r.name,model:r.model,qty:positiveInt(r.pcs),cny:positiveNum(r.cny),moq:positiveInt(r.moq)||undefined,mc:isHP()&&r.mc?r.mc:undefined,source:r.src==='upload'?'upload':undefined,file:r.src==='upload'?r.file:undefined,other:r.other||undefined,vendor:draft.vendor,shop:draft.shop,booth:draft.booth,photo:r.img?r.img:draft.photo?(r.multi?await cropProduct(draft.photo,r):draft.photo):undefined,card:draft.card||undefined,cardNote:draft.card?draft.cardNote||undefined:undefined});
+     done++;r.saved=true;if(saved?.trip)lastTrip=saved.trip;
     }catch(error){failed.push(r);lastErr=error.message;if(error.message==='conflict'){r.saved=true}}
    }
    if(done&&(draft.vendor||draft.shop||draft.booth)){const rec=read('ys-recent',{});rec[(draft.vendor||draft.shop||'').trim()]={shop:draft.shop,booth:draft.booth};persist('ys-recent',rec)}
    draft.rows=draft.rows.filter(r=>!r.saved);selected=-1;placing=false;storeDraft();
+   if(done&&lastTrip&&isHP()&&window.__enterVd&&curTrip()!==lastTrip&&curTrip()!=='ALL'){try{sessionStorage.setItem('china-after','catalog')}catch{}window.__enterVd(lastTrip);return}
    if(done&&!stay){page=accepted.some(r=>r.src==='upload')?'catalog':'field';catSel.clear();fieldSrc='field';fieldStat='';workPageNo=1;selectedWork.clear();exportSel.clear();workFilter='all';workCompanyFilter='';workMonthFilter='';await fetchWork('field');if(page==='catalog')render()}else{render();if(done)fetchWork('field')}
    message(done?t('บันทึกลงรายการสินค้าแล้ว '+done+' รายการ'+(failed.length?' · ไม่สำเร็จ '+failed.length+' (ชื่อสินค้าว่างหรือส่งไม่ได้)':''),'已保存到商品清单 '+done+' 项'+(failed.length?'，失败 '+failed.length+' 项':''),'Saved '+done+' items to the product list.'+(failed.length?' '+failed.length+' failed.':'')):t('บันทึกไม่สำเร็จ ตรวจชื่อสินค้าและการเชื่อมต่อ','保存失败，请检查商品名称和网络','Could not save. Check product names and your connection.')+(lastErr?' ['+lastErr+']':''));
 }
@@ -4698,6 +4699,8 @@ html #trip-gate .tg-for-ico{width:44px!important}
  }
  function closeGate(){gate.classList.remove('on');document.body.style.overflow='';document.documentElement.style.overflow='';manageId=null;panel=null;setTimeout(()=>window.ysRatesCheck?.(),0)}
  const picked=()=>{try{return sessionStorage.getItem('ys-trip-picked')==='1'}catch{return true}};
+ window.__enterVd=id=>{tripId=id;try{localStorage.setItem('china-trip',id);sessionStorage.setItem('ys-trip-picked','1')}catch{}setCookie();location.reload()};
+ (()=>{let k=0;const iv=setInterval(()=>{k++;if(k>60)clearInterval(iv);try{if(sessionStorage.getItem('china-after')==='catalog'&&accountState?.member?.status==='approved'&&!document.getElementById('trip-gate')?.classList.contains('on')){clearInterval(iv);sessionStorage.removeItem('china-after');page='catalog';catSel.clear();fetchWork('field').then(()=>{render();loadPdfFiles()})}}catch{}},400)})();
  function choose(id){
   const sel=trips.find(x=>x.id===id);if(!sel)return;
   try{sessionStorage.setItem('ys-trip-picked','1')}catch{}
