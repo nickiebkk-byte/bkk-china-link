@@ -13,7 +13,7 @@ async function wishAPI({request,url,db,member,json,trip}){
  }
  if(url.pathname==='/api/wishlist/items'||url.pathname==='/api/wishlist/photo'||url.pathname==='/api/wishlist/sent')return wishItems({request,url,db,json,trip});
  if(request.method==='GET'){
-  const rows=(await db.prepare('SELECT mc,target_sku,target_sales,target_order FROM wishlist WHERE trip_id=? ORDER BY mc').bind(trip.id).all()).results;
+  const rows=(await db.prepare('SELECT mc,SUM(target_sku) AS target_sku,SUM(target_sales) AS target_sales,SUM(target_order) AS target_order FROM wishlist WHERE (?1=\'ALL\' OR trip_id=?1) GROUP BY mc ORDER BY mc').bind(trip.id).all()).results;
   return json({items:rows});
  }
  if(request.method==='PUT'){
@@ -36,7 +36,7 @@ async function wishAPI({request,url,db,member,json,trip}){
 const wishPhotoOk=p=>typeof p==='string'&&p.length<=1400000&&/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(p);
 async function wishItems({request,url,db,json,trip}){
  if(url.pathname==='/api/wishlist/photo'){
-  const r=await db.prepare('SELECT photo FROM wish_items WHERE id=? AND trip_id=?').bind(url.searchParams.get('id')||'',trip.id).first();
+  const r=await db.prepare('SELECT photo FROM wish_items WHERE id=?1 AND (?2=\'ALL\' OR trip_id=?2)').bind(url.searchParams.get('id')||'',trip.id).first();
   if(!r?.photo)return json({error:'not_found'},404);
   const b=Uint8Array.from(atob(r.photo.split(',')[1]),c=>c.charCodeAt(0));
   return new Response(b,{headers:{'content-type':'image/jpeg','cache-control':'private, max-age=3600'}});
@@ -51,7 +51,7 @@ async function wishItems({request,url,db,json,trip}){
   return json({ok:true});
  }
  if(request.method==='GET'){
-  const rows=(await db.prepare('SELECT i.id,i.name,i.mc,i.sku,i.sent,i.created,(i.photo IS NOT NULL) AS has_photo FROM wish_items i WHERE i.trip_id=? ORDER BY i.created DESC').bind(trip.id).all()).results;
+  const rows=(await db.prepare('SELECT i.id,i.name,i.mc,i.sku,i.sent,i.created,(i.photo IS NOT NULL) AS has_photo FROM wish_items i WHERE (?1=\'ALL\' OR i.trip_id=?1) ORDER BY i.created DESC').bind(trip.id).all()).results;
   const ids=[...new Set(rows.flatMap(r=>JSON.parse(r.sent||'[]')))];
   const refs={};
   for(const w of ids){const x=await db.prepare('SELECT reference_number FROM sourcing_work WHERE id=?').bind(w).first();if(x?.reference_number)refs[w]=x.reference_number}

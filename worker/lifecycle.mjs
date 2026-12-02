@@ -15,7 +15,7 @@ async function lifecycleAPI({request,url,db,member,userId,json,trip}){
  const buyer=member.role==='homepro', company=member.company_id;
  const sales=url.pathname==='/api/sales';
  if(sales&&!buyer)return json({error:'forbidden'},403);
- const eligible=`w.status='approved' AND w.company_id IS NOT NULL AND w.trip_id='${trip.id}'`;
+ const eligible=`w.status='approved' AND w.company_id IS NOT NULL ${trip.id==='ALL'?'':"AND w.trip_id='"+trip.id+"'"}`;
  if(request.method==='GET'){
   const scope=buyer?'':'AND w.company_id=?';
   const {results}=await db.prepare(`SELECT w.id,w.reference_number,w.details,c.name AS company,d.stage,d.details AS delivery,d.history,d.revision
@@ -23,7 +23,7 @@ async function lifecycleAPI({request,url,db,member,userId,json,trip}){
    WHERE ${eligible} ${scope} ${sales?"AND d.stage='received'":''} ORDER BY w.touched DESC`).bind(...(buyer?[]:[company])).all();
   const items=results.map(({details,delivery,history,...row})=>({...row,product:JSON.parse(details),delivery:JSON.parse(delivery??'{}'),history:JSON.parse(history??'[]'),stage:row.stage??'sample_pending',revision:row.revision??0}));
   if(!sales)return json({items});
-  const records=await db.prepare("SELECT s.* FROM sourcing_sales s JOIN sourcing_delivery d ON s.work_id=d.work_id JOIN sourcing_work w ON w.id=d.work_id WHERE d.stage='received' AND w.trip_id=? ORDER BY s.month DESC, s.updated DESC").bind(trip.id).all();
+  const records=await db.prepare("SELECT s.* FROM sourcing_sales s JOIN sourcing_delivery d ON s.work_id=d.work_id JOIN sourcing_work w ON w.id=d.work_id WHERE d.stage='received' AND (?='ALL' OR w.trip_id=?) ORDER BY s.month DESC, s.updated DESC").bind(trip.id,trip.id).all();
   return json({items,sales:records.results});
  }
  if(request.method!=='POST'||request.headers.get('Origin')!==url.origin||!request.headers.get('Content-Type')?.startsWith('application/json'))return json({error:'forbidden'},403);

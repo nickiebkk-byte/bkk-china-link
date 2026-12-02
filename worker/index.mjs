@@ -83,7 +83,7 @@ export default {
    if(['/api/commercial','/api/delivery','/api/sales','/api/kl','/api/wishlist','/api/wishlist/items','/api/wishlist/photo','/api/wishlist/sent'].includes(url.pathname)||url.pathname.startsWith('/api/pi/')||url.pathname==='/api/files'||url.pathname.startsWith('/api/files/')||url.pathname==='/api/work'||url.pathname.startsWith('/api/work/')||(url.pathname.startsWith('/api/chat')&&url.pathname!=='/api/chat/image')){
     if(member?.status!=='approved')return json({error:'forbidden'},403);
     const found=await resolveTrip({request,db,member,owner,env});
-    if(found.trip?.all&&!(request.method==='GET'&&(url.pathname==='/api/commercial'||(url.pathname.startsWith('/api/work')&&url.pathname!=='/api/work/rates')||url.pathname==='/api/files'||url.pathname==='/api/files/get'))){
+    if(found.trip?.all&&!(request.method==='GET'&&(url.pathname==='/api/commercial'||(url.pathname.startsWith('/api/work')&&url.pathname!=='/api/work/rates')||url.pathname==='/api/files'||url.pathname==='/api/files/get'||url.pathname==='/api/delivery'||url.pathname==='/api/sales'||url.pathname==='/api/wishlist'||url.pathname==='/api/wishlist/items'||url.pathname==='/api/wishlist/photo'))){
      // Admin (owner) may change anything from the ALL view: an existing row/file keeps its own vendor, a new one goes to the vendor named in X-Vd.
      if(!owner||request.method==='GET')return json({error:'all_readonly'},403);
      let tid=null;

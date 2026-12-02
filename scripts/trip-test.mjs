@@ -62,6 +62,7 @@ l=(await call(boss,'GET','/api/work?kind=field',null,A)).data.items;ok('created 
 r=await call(boss,'POST','/api/work/action',{id:newId,action:'delete'},'ALL');ok('admin deletes an existing row from ALL without naming a vendor',r.status===200);
 l=(await call(boss,'GET','/api/work?kind=field',null,A)).data.items;ok('row is gone',!l.some(x=>x.id===newId));
 r=await call(boss,'GET','/api/kl',null,'ALL');ok('ALL only serves dashboards, not KL/PI/chat',r.status===403);
+r=await call(boss,'GET','/api/wishlist',null,'ALL');ok('ALL serves wishlist totals',r.status===200);r=await call(boss,'GET','/api/delivery',null,'ALL');ok('ALL serves delivery for the combined dashboard',r.status===200);r=await call(boss,'GET','/api/sales',null,'ALL');ok('ALL serves sales for the combined dashboard',r.status===200);
 l=(await call(va,'GET','/api/work?kind=field',null,A)).data.items;ok('vendor sees own rows, without HomePro-only fields',l.length===1&&l[0].details.cny===undefined);
 r=await call(boss,'GET','/api/commercial',null,'ALL');ok('combined commercial data for HomePro',r.status===200);
 
