@@ -2626,15 +2626,21 @@ function workForms(row){
  }
  return '';
 }
+function workFinalOn(row){
+ const d=row.details,neg=row.kind==='request'?(+d.hrCny>0&&+d.hrQty>0):(+d.hpCny>0&&+d.hpQty>0);
+ return neg||!!(d.vdCny||d.vdQty||d.vdSale||d.vdApproved||d.hpApproved||d.stage==='done');
+}
 function actionsRow(row){
  const d=row.details;
+ const fobOk=(+d.vdCny>0||(row.kind==='request'&&+d.quote?.cny>0))&&(+d.vdQty>0||(row.kind==='request'&&+d.quote?.qty>0));
+ const apReady=workFinalOn(row)&&(fobOk||!!(d.vdApproved||d.hpApproved));
  const ic=n=>'<img class="wa-ico" src="/login-assets/act-'+n+'.webp?v=1" alt="">';
  const photo=row.has_photo?'<a class="button wa-btn" target="_blank" rel="noopener" href="/api/work/photo?id='+encodeURIComponent(row.id)+'">'+ic('open-photo')+'<span>'+t('เปิดรูป','查看图片','Photo')+'</span></a>':'';
  const card=d.hasCard?'<a class="button wa-btn" target="_blank" rel="noopener" href="/api/work/photo?type=card&id='+encodeURIComponent(row.id)+'">'+ic('open-card')+'<span>'+t('นามบัตร','名片','Card')+'</span></a>':'';
  const del=(workIsBuyer()||(row.kind==='field'&&row.details?.upBy==='vendor'))?'<button type="button" class="button wa-btn wa-del" data-row-delete="'+esc(row.id)+'"'+(workDemo?' disabled':'')+'>'+ic('delete')+'<span>'+t('ลบ','删除','Delete')+'</span></button>':'';
  const ap=(k,label)=>'<button type="button" class="button wa-btn wa-ap'+(d[k+'Approved']?' active':'')+'" data-approve="'+k+'" data-approve-id="'+esc(row.id)+'" aria-pressed="'+(d[k+'Approved']?'true':'false')+'"'+(workDemo||(!accountState.owner&&(k==='hp')!==workIsBuyer())?' disabled':'')+'>'+ic('approve')+'<span>'+label+'</span></button>';
  const second=photo+card+del;
- return '<p class="wa-note"><b>'+t('Vendor ต้องกด Vendor Approve เพื่อยืนยันราคา Final ทุกครั้ง','供应商每次都必须点击 Vendor Approve 确认最终价格','Vendor must press Vendor Approve to confirm the final price every time')+'</b></p>'+((d.updBy||d.hpBy||d.vdBy)?'<p class="wa-by">'+(d.updBy?'<span>updated by <b>'+esc(d.updBy)+'</b></span>':'')+((d.hpBy&&workIsBuyer())?'<span>approved by <b>'+esc(d.hpBy)+'</b> (HomePro)</span>':'')+(d.vdBy?'<span>approved by <b>'+esc(d.vdBy)+'</b> (Vendor)</span>':'')+'</p>':'')+'<div class="wa-wrap"><div class="work-actions wa-row wa-top">'+(workIsBuyer()?ap('hp','HomePro Approve'):'')+ap('vd','Vendor Approve')+(workIsBuyer()&&!workDemo?'<button type="button" class="button wa-btn wa-sample'+(d.sampleReq?' active':'')+'" data-sample-id="'+esc(row.id)+'" aria-pressed="'+(d.sampleReq?'true':'false')+'"><span>'+t('ขอตัวอย่าง','索取样品','Request sample')+'</span></button>':'')+'</div>'+(second?'<div class="work-actions wa-row wa-sub">'+second+'</div>':'')+'</div>';
+ return (apReady?'<p class="wa-note"><b>'+t('Vendor ต้องกด Vendor Approve เพื่อยืนยันราคา Final ทุกครั้ง','供应商每次都必须点击 Vendor Approve 确认最终价格','Vendor must press Vendor Approve to confirm the final price every time')+'</b></p>':'')+((d.updBy||d.hpBy||d.vdBy)?'<p class="wa-by">'+(d.updBy?'<span>updated by <b>'+esc(d.updBy)+'</b></span>':'')+((d.hpBy&&workIsBuyer())?'<span>approved by <b>'+esc(d.hpBy)+'</b> (HomePro)</span>':'')+(d.vdBy?'<span>approved by <b>'+esc(d.vdBy)+'</b> (Vendor)</span>':'')+'</p>':'')+'<div class="wa-wrap"><div class="work-actions wa-row wa-top">'+(apReady?(workIsBuyer()?ap('hp','HomePro Approve'):'')+ap('vd','Vendor Approve'):'')+(workIsBuyer()&&!workDemo?'<button type="button" class="button wa-btn wa-sample'+(d.sampleReq?' active':'')+'" data-sample-id="'+esc(row.id)+'" aria-pressed="'+(d.sampleReq?'true':'false')+'"><span>'+t('ขอตัวอย่าง','索取样品','Request sample')+'</span></button>':'')+'</div>'+(second?'<div class="work-actions wa-row wa-sub">'+second+'</div>':'')+'</div>';
 }
 function workDetail(row,now,hidePhoto=false){
  const d=row.details,q=d.quote??(row.kind==='offer'?d:{}), end=finishedWork(row.status)?row.touched:now;
@@ -2852,8 +2858,7 @@ function revBlock(row){
  const d=row.details,id=esc(row.id),isBuyer=workIsBuyer();
  const inp=(key,label,ph)=>'<input class="work-sale-input" type="text" inputmode="decimal" data-hp-id="'+id+'" data-hp-key="'+key+'" value="'+esc(d[key]??'')+'" aria-label="'+label+'" placeholder="'+ph+'"'+(canKeyWork(key)?'':' disabled')+'>';
  const cell=(label,body)=>'<div><small>'+label+'</small>'+body+'</div>';
- const negDone=row.kind==='request'?(+d.hrCny>0&&+d.hrQty>0):(+d.hpCny>0&&+d.hpQty>0);
- const showFinal=negDone||!!(d.vdCny||d.vdQty||d.vdSale||d.vdApproved||d.hpApproved||d.stage==='done');
+ const showFinal=workFinalOn(row);
  const isRq0=row.kind==='request',info=[],roleKey=k=>isBuyer?!vendorOnlyKeys.includes(k):(vendorOnlyKeys.includes(k)||k==='cny'||k==='qty');
  const row3=(cls,title,note,fobHtml,qtyHtml,fobVal,qtyVal,saleHtml,saleVal,keys)=>{
   if(!isBuyer&&cls==='rev-hp'&&isRq0&&keys?.[0]==='hpCny')return '';
