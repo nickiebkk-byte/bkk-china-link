@@ -150,7 +150,8 @@ async function workflowAPI({request,url,db,member,userId,json,owner=false,trip})
   const ownUpload=!buyer&&row.kind==='field'&&details.upBy==='vendor'&&row.company_id===company;
   if(!(buyer||ownUpload)||!['field','offer','request'].includes(row.kind))return json({error:'forbidden'},403);
   try{
-   if(await db.prepare('SELECT id FROM sourcing_work WHERE source_id=?').bind(row.id).first())return json({error:'conflict'},409);
+   if(buyer)await db.prepare('DELETE FROM sourcing_work WHERE source_id=?').bind(row.id).run();
+   else if(await db.prepare('SELECT id FROM sourcing_work WHERE source_id=?').bind(row.id).first())return json({error:'conflict'},409);
    const result=await db.prepare('DELETE FROM sourcing_work WHERE id=?').bind(row.id).run();
    return result.meta.changes?json({ok:true}):json({error:'not_found'},404);
   }catch{return json({error:'conflict'},409)}

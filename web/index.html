@@ -2813,10 +2813,11 @@ document.addEventListener('click',async e=>{
 document.addEventListener('click',async e=>{
  const b=e.target.closest&&e.target.closest('[data-cat-del]');if(!b||page!=='catalog'||b.disabled)return;
  const ids=[...catSel];if(!ids.length||workDemo)return;
- if(!confirm(t('ลบ '+ids.length+' รายการที่เลือก? ลบแล้วกู้คืนไม่ได้','删除所选 '+ids.length+' 项？删除后无法恢复','Delete '+ids.length+' selected items? This cannot be undone.')))return;
+ if(!confirm(t('ลบ '+ids.length+' รายการที่เลือก? ถ้าเคยส่งให้ Vendor แล้ว งานที่ส่งไปจะถูกลบด้วย ลบแล้วกู้คืนไม่ได้','删除所选 '+ids.length+' 项？已发给供应商的任务也会一并删除，且无法恢复','Delete '+ids.length+' selected items? Tasks already sent to vendors are deleted too. This cannot be undone.')))return;
  b.disabled=true;let ok=0,bad=0;
  for(const id of ids){try{await postWork('/action',{id,action:'delete'});ok++}catch{bad++}}
  catSel.clear();await fetchWork('field');render();
+ if(bad)alert(t('ลบไม่ได้ '+bad+' รายการ','有 '+bad+' 项无法删除','Could not delete '+bad+' items'));
  message(t('ลบแล้ว '+ok+' รายการ'+(bad?' · ลบไม่ได้ '+bad:''),'已删除 '+ok+' 项'+(bad?'，失败 '+bad+' 项':''),'Deleted '+ok+' items'+(bad?' · '+bad+' could not be deleted':'')));
 });
 
