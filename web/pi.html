@@ -553,6 +553,17 @@ html .plwrap .plrow{padding-right:14px}
 .pl-bot{margin-top:4px;gap:10px}.pl-cnt b{font-size:15px}.pl-cnt small{font-size:13px;margin-top:2px;gap:6px}.pl-cal{width:16px;height:16px}
 .pl-amt{font-size:22px}.pl-chev{font-size:26px}
 @media(max-width:420px){.pl-title{font-size:20px}.pl-amt{font-size:20px}.pl-cnt b{font-size:14px}.pl-no{font-size:15px}}
+/* one line per row: no wrap, no overflow, no overlap */
+html .plrow{overflow:hidden;min-width:0}
+.pl-top,.pl-bot{flex-wrap:nowrap;min-width:0}
+.pl-top>*,.pl-bot>*{flex:none}
+.pl-top .pl-no{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pl-chip{flex:0 1 auto!important;min-width:0;max-width:62%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pl-title,.pl-co{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;max-width:100%}
+.pl-bot .pl-cnt{flex:1 1 0!important;min-width:0}
+.pl-cnt b,.pl-cnt small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.pl-amt{flex:0 0 auto}
+@media(max-width:380px){.pl-cnt b{font-size:13px}.pl-amt{font-size:18px}.pl-chev{font-size:22px}.pl-bot{gap:8px}.pl-chip{font-size:11px;padding:4px 9px;margin-right:34px}.pl-title{font-size:18px}}
 .crdiag{margin-top:10px;font-size:12px;opacity:.8}
 .crsec{margin:12px 0;padding:12px;border:1px solid #c9d6f7;border-radius:14px;background:#f3f6ff}.crtot{font-size:14px}
 .crsum{margin:6px 0 8px;font-size:13px;font-weight:700;opacity:.85}.crnv{margin-top:10px;font-size:13px}.crnv summary{cursor:pointer;font-weight:700;color:#8a6d00}
