@@ -23,8 +23,20 @@ async function resolveTrip({request,db,member,owner,env}){
 }
 async function tripsAPI({request,url,db,member,json,owner}){
  if(member?.status!=='approved')return json({error:'forbidden'},403);
- if(request.method!=='GET'||url.pathname!=='/api/trips')return json({error:'not_found'},404);
  const buyer=owner||member.role==='homepro';
+ if(request.method==='POST'&&url.pathname==='/api/trips/vendor'){
+  if(!buyer)return json({error:'forbidden'},403);
+  if(request.headers.get('Origin')!==url.origin||!request.headers.get('Content-Type')?.startsWith('application/json'))return json({error:'forbidden'},403);
+  const d=await request.json().catch(()=>null);const name=typeof d?.name==='string'?d.name.trim().replace(/\s+/g,' ').slice(0,150):'';
+  if(!name)return json({error:'invalid'},400);
+  let c=await db.prepare('SELECT id,name FROM companies WHERE lower(name)=lower(?)').bind(name).first();
+  const created=!c;
+  if(!c){await db.prepare('INSERT INTO companies (id,name) VALUES (?,?) ON CONFLICT(name) DO NOTHING').bind(crypto.randomUUID(),name).run();c=await db.prepare('SELECT id,name FROM companies WHERE lower(name)=lower(?)').bind(name).first()}
+  if(!c)return json({error:'invalid'},400);
+  await ensureVendorTrips(db);
+  return json({id:vdId(c.id),name:c.name,created});
+ }
+ if(request.method!=='GET'||url.pathname!=='/api/trips')return json({error:'not_found'},404);
  await ensureVendorTrips(db);
  const rows=buyer
   ?(await db.prepare("SELECT t.id,t.name FROM trips t JOIN companies c ON 'vd-'||c.id=t.id ORDER BY t.name COLLATE NOCASE").all()).results

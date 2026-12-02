@@ -61,6 +61,9 @@ const upId=id();r=await call(boss,'POST','/api/work',{kind:'field',id:upId,name:
 const nvTrip=r.data.trip;r=await call(boss,'GET','/api/trips');ok('the new vendor appears in the vendor list',r.data.trips.some(x=>x.id===nvTrip&&x.name==='Brand New Vendor Co'));
 l=(await call(boss,'GET','/api/work?kind=field',null,nvTrip)).data.items;ok('the row lives in the new vendor workspace with its name',l.length===1&&l[0].details.vendor==='Brand New Vendor Co');
 r=await call(boss,'POST','/api/work',{kind:'field',id:id(),name:'Again',source:'upload',file:'c.pdf',vendor:'brand new vendor co'},A);ok('same name (any case) reuses the vendor and routes there even from another workspace',r.status===200&&r.data.trip===nvTrip);
+r=await call(boss,'POST','/api/trips/vendor',{name:'  Typed   Vendor Ltd '});ok('admin adds a vendor by name',r.status===200&&r.data.created===true&&r.data.name==='Typed Vendor Ltd');
+r=await call(boss,'POST','/api/trips/vendor',{name:'typed vendor ltd'});ok('same name (any case) is not duplicated',r.status===200&&r.data.created===false);
+r=await call(va,'POST','/api/trips/vendor',{name:'Sneaky'});ok('a vendor user cannot add vendors',r.status===403);
 const newId=id();r=await call(boss,'POST','/api/work',{kind:'field',id:newId,name:'Admin made',model:'x',cny:1,companyId:cos['Alpha Home Co']},'ALL','vd-'+cos['Alpha Home Co']);ok('admin in ALL creates into the chosen vendor',r.status===200||r.status===201);
 l=(await call(boss,'GET','/api/work?kind=field',null,A)).data.items;ok('created item lands in that vendor workspace',l.some(x=>x.id===newId));
 r=await call(boss,'POST','/api/work/action',{id:newId,action:'delete'},'ALL');ok('admin deletes an existing row from ALL without naming a vendor',r.status===200);
