@@ -2969,7 +2969,12 @@ function revBlock(row){
   row3('rev-vd','Vendor final',t('ราคาและจำนวนสุดท้าย เมื่อ confirm ทั้ง 2 ฝ่ายให้กด approve','双方确认后的最终价格与数量，请按 approve','Final price and qty once both sides confirm — press approve'),inpv('vdCny','VD FOB','¥',vdv('Cny')),inpv('vdQty','VD qty','#',vdv('Qty')),vdv('Cny'),vdv('Qty'),inpv('vdSale','VD sale','฿',vdv('Sale')),vdv('Sale'),['vdCny','vdQty','vdSale'])
   ));
  const top=Math.max(0,...info.map((r,i)=>r.fill?i:0));
- const cur=(i=>i<0?info.length-1:i)(info.findIndex(r=>!r.done));
+ const cur=(()=>{
+  const st=d.stage,idxOf=cl=>info.map((r,i)=>r.cls===cl?i:-1).filter(i=>i>=0);
+  if(st==='vd'||st==='start'){const l=idxOf(st==='vd'?'rev-shop':'rev-hp');if(l.length)return l.find(i=>!info[i].done)??l.at(-1)}
+  if(st==='hp'||st==='vda'||st==='done'){const l=idxOf('rev-vd');if(l.length)return l[0]}
+  const i=info.findIndex(r=>!r.done);return i<0?info.length-1:i;
+ })();
  const todo=info.filter((r,i)=>i===cur&&r.miss.length);
  const warn=todo.length?'<div class="rev-warn" role="alert">⚠ '+t('ยังไม่ได้กรอก','尚未填写','Please fill in')+': '+todo.map(r=>'<b>'+r.n+'. '+esc(r.title)+'</b> ('+r.miss.join(', ')+')').join(' · ')+'</div>':'';
  const saleWarn=(info.some(r=>r.shopSaleMiss)||todo.some(r=>r.miss.some(m=>/฿$/.test(m)&&/ราคาขาย|售价|Sale/.test(m))))?'<div class="rev-warn" role="alert">⚠ <b>'+t('ต้องกรอกราคาขาย ฿ ด้วยทุกครั้ง','必须同时填写售价 ฿','The sale price ฿ must be filled in too')+'</b></div>':'';
