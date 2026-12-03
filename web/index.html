@@ -2684,7 +2684,7 @@ function workFinalOn(row){
 function actionsRow(row){
  const d=row.details;
  const fobOk=(+d.vdCny>0||(row.kind==='request'&&+d.quote?.cny>0))&&(+d.vdQty>0||(row.kind==='request'&&+d.quote?.qty>0));
- const apReady=workFinalOn(row);
+ const apReady=workFinalOn(row)&&(fobOk||!!(d.vdApproved||d.hpApproved||d.stage==='done'));
  const ic=n=>'<img class="wa-ico" src="/login-assets/act-'+n+'.webp?v=1" alt="">';
  const photo=row.has_photo?'<a class="button wa-btn" target="_blank" rel="noopener" href="/api/work/photo?id='+encodeURIComponent(row.id)+'">'+ic('open-photo')+'<span>'+t('เปิดรูป','查看图片','Photo')+'</span></a>':'';
  const card=d.hasCard?'<a class="button wa-btn" target="_blank" rel="noopener" href="/api/work/photo?type=card&id='+encodeURIComponent(row.id)+'">'+ic('open-card')+'<span>'+t('นามบัตร','名片','Card')+'</span></a>':'';
