@@ -568,7 +568,7 @@ html .plrow{overflow:hidden;min-width:0}
 .crsec{margin:12px 0;padding:12px;border:1px solid #c9d6f7;border-radius:14px;background:#f3f6ff}.crtot{font-size:14px}
 .crsum{margin:6px 0 8px;font-size:13px;font-weight:700;opacity:.85}.crnv{margin-top:10px;font-size:13px}.crnv summary{cursor:pointer;font-weight:700;color:#8a6d00}
 .mcb{display:inline-block;font-style:normal;font-size:11px;font-weight:800;background:#0B1A5C;color:#D4F53C;border-radius:99px;padding:1px 9px;margin:0 0 2px 8px;vertical-align:1px}.pd-mc{font-size:11px;font-weight:700;opacity:.8;margin-top:3px}
-</style>
+.ui{display:inline-block;flex:none;width:1.5em;height:1.5em;vertical-align:middle;margin-right:.35em;background:url(/login-assets/ui.webp?v=1) no-repeat;background-size:500% 1000%;background-position:calc(var(--c)*25%) calc(var(--r)*11.1111%)}</style>
 </head>
 <body>
 
@@ -1340,7 +1340,7 @@ function render(){
   const ownerTag = o=>{ if(S.status==='approved') return `<span class="stag">🔒 ${t('locked')}</span>`; return canEdit(o)?`<span class="stag on">● ${t('yourTurn')}</span>`:`<span class="stag">${t('viewOnly')}</span>`; };
   const sec=(id,cls,no,title,subt,owner,body)=>`<section class="sx ${cls}" id="${id}"><div class="sh"><div class="no">${no}</div><div class="tt"><h2>${title}</h2><p>${subt}</p></div><div class="sr">${owner?ownerTag(owner):''}<span class="cnt" data-cnt="${owner||''}"></span></div></div><div class="sb">${body}</div></section>`;
   const ss=(title,body,source,description,id='')=>`<div class="ss"${id?` id="${id}"`:''}><h4>${title}${source?`<span class="pi-source-tag ${source}">${guide(source)}</span>`:''}</h4>${description?`<p class="pi-source-note">${guide(description)}</p>`:''}${body}</div>`;
-  const itemCell = (it,showNew)=>`<div class="it"><div class="kbw"><button type="button" class="kbb" data-kb aria-label="menu" aria-haspopup="true">⋮</button><div class="kbm"><button type="button" class="btn sm pkb" data-pk="${esc(it.ref)}">📋 ${t('pkBtn')}</button>${canPhoto()?`<label class="btn sm pphb">📷 ${t('phBtn')}<input type="file" accept="image/*" hidden data-pph="${esc(it.ref)}"></label>`:''}${canEditItems()?`<button type="button" class="btn sm bad delb" data-delitem="${esc(it.work_id)}">🗑 ${t('delItem')}</button>`:''}</div></div><div class="pic">${photoImg(it)}</div><div><b>${esc(it.ref)}</b>${it.mc?`<em class="mcb">MC ${esc(it.mc)}</em>`:''}<span>${esc(it.name)}</span>${(showNew&&isNewProduct(it.ref))?`<em class="new">${t('newProd')}</em>`:''}</div></div>`;
+  const itemCell = (it,showNew)=>`<div class="it"><div class="kbw"><button type="button" class="kbb" data-kb aria-label="menu" aria-haspopup="true">⋮</button><div class="kbm"><button type="button" class="btn sm pkb" data-pk="${esc(it.ref)}"><span class="ui" style="--r:6;--c:2"></span> ${t('pkBtn')}</button>${canPhoto()?`<label class="btn sm pphb"><span class="ui" style="--r:2;--c:0"></span> ${t('phBtn')}<input type="file" accept="image/*" hidden data-pph="${esc(it.ref)}"></label>`:''}${canEditItems()?`<button type="button" class="btn sm bad delb" data-delitem="${esc(it.work_id)}"><span class="ui" style="--r:3;--c:1"></span> ${t('delItem')}</button>`:''}</div></div><div class="pic">${photoImg(it)}</div><div><b>${esc(it.ref)}</b>${it.mc?`<em class="mcb">MC ${esc(it.mc)}</em>`:''}<span>${esc(it.name)}</span>${(showNew&&isNewProduct(it.ref))?`<em class="new">${t('newProd')}</em>`:''}</div></div>`;
   const profBadge = k=> profComplete(k)?`<span class="okb">✓ ${t('profOk')}</span>`:`<span class="okb no">⚠ ${t('profNo')}</span>`;
   const editedBy = owner=>{ const m=(LS.get(owner==='vd'?'pi_vendor':'pi_hp')||{}).meta; return m?`<small class="by">${t('editedBy').replace('{who}',esc(m.by)).replace('{when}',esc(m.at))}</small>`:''; };
   const profCard = (rows,doName,owner)=>{
@@ -1669,7 +1669,7 @@ function listHtml(){
   const mon=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
   const dShow=ts=>{ const x=dt(ts); if(!x) return ''; const [y,m,dd]=x.split('-'); return dd+' '+mon[+m-1]+' '+y; };
   const rowBtn=d=>`<button class="plrow st-${d.status}" data-open="${esc(d.id)}"><span class="pl-top">${docIc}<i class="pl-sep"></i><span class="pl-no">${esc(d.run_no||'—')}</span><span class="pl-chip">${esc(stName[d.status]||'')}</span></span><b class="pl-title">${esc(d.pi_no||t('noPiNo'))}</b>${hp?`<span class="pl-co">${esc(d.company)}</span>`:''}<span class="pl-bot"><span class="pl-cnt"><b>${d.lines} ${t('plLines')} · ${fmt(d.total_qty)} ${t('plPcs')}</b><small>${calIc}${esc(dShow(d.updated))}</small></span><i class="pl-sep v"></i><span class="pl-amt">${esc(d.currency||'')} ${fmt(d.total_amount)}</span><span class="pl-chev" aria-hidden="true">›</span></span></button>`;
-  const row=d=>hp&&d.status!=='approved'?`<div class="plwrap">${rowBtn(d)}<button type="button" class="pldel" data-deldoc="${esc(d.id)}" aria-label="${esc(t('delPi'))}" title="${esc(t('delPi'))}">🗑</button></div>`:rowBtn(d);
+  const row=d=>hp&&d.status!=='approved'?`<div class="plwrap">${rowBtn(d)}<button type="button" class="pldel" data-deldoc="${esc(d.id)}" aria-label="${esc(t('delPi'))}" title="${esc(t('delPi'))}"><span class="ui" style="--r:3;--c:1;margin:0;width:22px;height:22px"></span></button></div>`:rowBtn(d);
   const grp=list=>{
     if(!list.length) return `<p class="plnone">${t('plNone')}</p>`;
     if(!hp) return list.map(row).join('');
