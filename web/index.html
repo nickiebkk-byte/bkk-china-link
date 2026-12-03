@@ -3222,7 +3222,7 @@ async function fetchWork(kind){
 }
 async function postWork(path,body){
  const res=await fetch('/api/work'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
- if(!res.ok){const error=await res.json().catch(()=>({}));throw Error(error.error||'unknown')}
+ if(!res.ok){const error=await res.json().catch(()=>({}));throw Error((error.error||'unknown')+(error.detail?': '+error.detail:''))}
  pendLoad(true);
  return res.json();
 }
