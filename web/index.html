@@ -1221,6 +1221,7 @@ html .rev-row.need{border:3px solid #FFD60A!important;box-shadow:0 0 0 3px rgba(
 html .rev-row.need .rev-n{animation:revbounce 1s ease-in-out infinite}
 @keyframes revbounce{0%,100%{transform:translateY(0)}50%{transform:translateY(10px)}}
 @media(prefers-reduced-motion:reduce){html .rev-row.need .rev-n{animation:none}}
+.rev-row.later{display:none!important}
 .rev-warn.rev-go{background:#EAFBD0;border-color:#7CC62F}
 .wa-ap.go{outline:3px solid #FFD60A;outline-offset:2px;animation:apgo 1.2s ease-in-out infinite}
 @keyframes apgo{50%{transform:scale(1.03)}}
@@ -2938,7 +2939,7 @@ function revBlock(row){
   const c=revCost(fobVal,saleVal),q=+qtyVal>0?+qtyVal:null;
   const hpView=!isBuyer;const n=info.length+1,vals=[fobVal,qtyVal,saleVal],lab=['FOB ¥',t('จำนวน','数量','Qty'),t('ราคาขาย ฿','售价 ฿','Sale ฿')];
   const miss=[];(keys||[]).forEach((k,i)=>{if(i===2&&(!isBuyer||cls==='rev-shop'))return;if(roleKey(k)&&!(+vals[i]>0))miss.push(lab[i])});
-  info.push({n,title,miss,cls,fill:vals.some(v=>+v>0)});
+  info.push({n,title,miss,cls,fill:vals.some(v=>+v>0),done:+fobVal>0&&+qtyVal>0});
   return '<div class="rev-row '+cls+'@@'+n+'@@"><i class="rev-n" aria-hidden="true">'+n+'</i><strong>'+title+'<small class="rev-note"> — '+note+'</small></strong><div class="rev-grid">'+
    cell('FOB ¥',fobHtml)+cell(t('จำนวน','数量','Qty'),qtyHtml)+
    (hpView?'<div class="cell-blank" aria-hidden="true"></div>':cell('LANDED ฿','<span>'+(c.landed!=null?'฿'+fmt(c.landed):'<span class="auto-ph">'+t('คำนวณอัตโนมัติ','自动计算','Auto-calculated')+'</span>')+'</span>'))+
@@ -2964,11 +2965,12 @@ function revBlock(row){
   row3('rev-vd','Vendor final',t('ราคาและจำนวนสุดท้าย เมื่อ confirm ทั้ง 2 ฝ่ายให้กด approve','双方确认后的最终价格与数量，请按 approve','Final price and qty once both sides confirm — press approve'),inpv('vdCny','VD FOB','¥',vdv('Cny')),inpv('vdQty','VD qty','#',vdv('Qty')),vdv('Cny'),vdv('Qty'),inpv('vdSale','VD sale','฿',vdv('Sale')),vdv('Sale'),['vdCny','vdQty','vdSale'])
   ));
  const top=Math.max(0,...info.map((r,i)=>r.fill?i:0));
- const todo=info.filter(r=>r.miss.length);
+ const cur=(i=>i<0?info.length-1:i)(info.findIndex(r=>!r.done));
+ const todo=info.filter((r,i)=>i===cur&&r.miss.length);
  const warn=todo.length?'<div class="rev-warn" role="alert">⚠ '+t('ยังไม่ได้กรอก','尚未填写','Please fill in')+': '+todo.map(r=>'<b>'+r.n+'. '+esc(r.title)+'</b> ('+r.miss.join(', ')+')').join(' · ')+'</div>':'';
  const fin=info.find(r=>r.cls==='rev-vd'),goApprove=!isBuyer&&fin&&!fin.miss.length&&!d.vdApproved;
  const hint=goApprove?'<div class="rev-warn rev-go" role="alert">✅ '+t('กรอก FINAL ครบแล้ว — กดปุ่ม Vendor Approve ด้านล่างเพื่อยืนยันราคา','FINAL 已填写完整 — 请点击下方 Vendor Approve 确认价格','FINAL is complete — press Vendor Approve below to confirm the price')+'</div>':'';
- return '<div class="work-rev">'+warn+hint+body.replace(/@@(\d+)@@/g,(m,k)=>{const r=info[k-1];return (r.miss.length?' need':'')+(k-1<=top?' reached':'')})+'</div>';
+ return '<div class="work-rev">'+warn+hint+body.replace(/@@(\d+)@@/g,(m,k)=>{const r=info[k-1];return (k-1===cur&&d.stage!=='done'?' need':'')+(k-1<=top?' reached':'')+(k-1>cur?' later':'')})+'</div>';
 }
 function workCalcBar(){
  return '<section class="card calc-card"><div class="calc-bar">'+
