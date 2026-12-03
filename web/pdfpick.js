@@ -70,7 +70,7 @@ async function sendPicks(){
    }
    if(S){S.picks=S.picks.filter(x=>left.includes(x));tray()}btn.disabled=false;
    message(t('เก็บเข้า CATALOG แล้ว '+ok+' รุ่น'+(bad?' · ไม่สำเร็จ '+bad:''),'已存入 CATALOG '+ok+' 个型号'+(bad?'，失败 '+bad:''),'Saved '+ok+' models to CATALOG'+(bad?' · '+bad+' failed':'')));
-   if(typeof fetchWork==='function')fetchWork('field').then(()=>{if(page==='catalog')render()});
+   if(typeof fetchWork==='function')fetchWork('field').then(()=>{if(ok&&!bad&&S){close();const g=document.querySelector('[data-page=catalog]');if(g&&page!=='catalog')g.click();else render()}else if(page==='catalog')render()});
   })();
   return;
  }
@@ -85,7 +85,7 @@ async function sendPicks(){
   }
   if(S){S.picks=S.picks.filter(x=>left.includes(x));tray()}btn.disabled=false;
   message(t('เก็บเข้า CATALOG (Vendor '+name+') แล้ว '+ok+' รุ่น'+(bad?' · ไม่สำเร็จ '+bad:''),'已存入 CATALOG（'+name+'）'+ok+' 个型号'+(bad?'，失败 '+bad:''),'Saved '+ok+' models to CATALOG ('+name+')'+(bad?' · '+bad+' failed':'')));
-  if(typeof fetchWork==='function')fetchWork('field').then(()=>{if(page==='catalog')render()});
+  if(typeof fetchWork==='function')fetchWork('field').then(()=>{if(ok&&!bad&&S){close();const g=document.querySelector('[data-page=catalog]');if(g&&page!=='catalog')g.click();else render()}else if(page==='catalog')render()});
  };
  const known=S.co?'vd-'+S.co:(v.fixed?v.cur:'');
  if(/^vd-/.test(known)){await run({vd:known});return}
