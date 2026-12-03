@@ -63,12 +63,13 @@ async function sendPicks(){
  if(!S.picks.length){message(t('ยังไม่ได้เลือกรุ่น กด “เพิ่มรุ่นที่เลือก” ก่อน','还没有选择型号','No models picked yet'));return}
  if(!workIsBuyer()){
   if(!confirm(t('เก็บ '+S.picks.length+' รุ่นเข้า CATALOG ของคุณ ? จากนั้นเลือกแล้วกด “ส่งเสนอ Offer” ได้','将 '+S.picks.length+' 个型号存入您的 CATALOG？之后可选择并发送报价','Save '+S.picks.length+' models to your CATALOG? You can then select them and send as offers.')))return;
-  const btn=$('[data-pp=send]');btn.disabled=true;let ok=0,bad=0;const left=[];
+  const btn=$('[data-pp=send]');btn.disabled=true;let ok=0,bad=0,why='';const left=[];
   (async()=>{
    for(const p of [...S.picks]){
-    try{await postWork('',{id:crypto.randomUUID(),kind:'field',name:p.name,model:p.model,qty:p.qty||undefined,cny:p.cny||undefined,source:'upload',file:S.name,photo:p.photo});ok++;if(S){S.picks=S.picks.filter(x=>x!==p);tray()}}catch{bad++;left.push(p)}
+    try{await postWork('',{id:crypto.randomUUID(),kind:'field',name:p.name,model:p.model,qty:p.qty||undefined,cny:p.cny||undefined,source:'upload',file:S.name,photo:p.photo});ok++;if(S){S.picks=S.picks.filter(x=>x!==p);tray()}}catch(e){bad++;left.push(p);why=e&&e.message||''}
    }
    if(S){S.picks=S.picks.filter(x=>left.includes(x));tray()}btn.disabled=false;
+   if(bad)alert(t('เก็บไม่สำเร็จ '+bad+' รุ่น'+(why?' — สาเหตุ: '+why:''),'有 '+bad+' 个型号保存失败'+(why?' — '+why:''),bad+' failed'+(why?' — '+why:'')));
    message(t('เก็บเข้า CATALOG แล้ว '+ok+' รุ่น'+(bad?' · ไม่สำเร็จ '+bad:''),'已存入 CATALOG '+ok+' 个型号'+(bad?'，失败 '+bad:''),'Saved '+ok+' models to CATALOG'+(bad?' · '+bad+' failed':'')));
    if(typeof fetchWork==='function')fetchWork('field').then(()=>{if(ok&&!bad&&S){close();const g=document.querySelector('[data-page=catalog]');if(g&&page!=='catalog')g.click();else render()}else if(page==='catalog')render()});
   })();
@@ -86,6 +87,7 @@ async function sendPicks(){
   }
   if(S){S.picks=S.picks.filter(x=>left.includes(x));tray()}btn.disabled=false;
   message(t('เก็บเข้า CATALOG (Vendor '+name+') แล้ว '+ok+' รุ่น'+(bad?' · ไม่สำเร็จ '+bad+(why?' ('+why+')':''):''),'已存入 CATALOG（'+name+'）'+ok+' 个型号'+(bad?'，失败 '+bad:''),'Saved '+ok+' models to CATALOG ('+name+')'+(bad?' · '+bad+' failed':'')));
+  if(bad)alert(t('เก็บไม่สำเร็จ '+bad+' รุ่น (เก็บแล้ว '+ok+')'+(why?' — สาเหตุ: '+why:''),'有 '+bad+' 个型号保存失败（已保存 '+ok+'）'+(why?' — '+why:''),bad+' model(s) failed to save ('+ok+' saved)'+(why?' — '+why:'')));
   const cur=(()=>{try{return typeof curTrip==='function'?curTrip():''}catch{return ''}})();
   if(ok&&wsTo&&cur&&cur!=='ALL'&&cur!==wsTo){bad=bad||0;alert(t('บันทึกแล้ว แต่รุ่นไปอยู่ใน workspace ของ '+name+' ('+wsTo+') ไม่ใช่ที่เปิดอยู่ ('+cur+') จึงไม่ขึ้นในรายการนี้','已保存，但型号在 '+name+' 的工作区（'+wsTo+'），不在当前工作区（'+cur+'）','Saved, but the models went to another workspace ('+wsTo+'), not the open one ('+cur+')'))}
   if(typeof fetchWork==='function')fetchWork('field').then(()=>{if(ok&&!bad&&S){close();const g=document.querySelector('[data-page=catalog]');if(g&&page!=='catalog')g.click();else render()}else if(page==='catalog')render()});
