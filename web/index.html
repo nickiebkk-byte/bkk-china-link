@@ -2945,6 +2945,23 @@ function revCost(unit,sale){
  const landed=unit>0&&fx>0?unit*fx*fee:null,landedVat=landed!=null?landed*1.07:null;
  return {landed,sale,gp:landedVat!=null&&sale!=null?(sale-landedVat)/sale*100:null};
 }
+function compLatestFob(row){const d=row.details;return [d.vdCny,d.hrCny,d.hpCny,d.v1Cny,row.kind==='request'?d.quote?.cny:null,d.cny].map(Number).find(x=>x>0)||null}
+function compMissing(row){if(!['offer','request'].includes(row.kind)||!workIsBuyer())return [];const d=row.details,m=[];if(!(+d.shopee>0))m.push('SHOPEE');if(!(+d.lazada>0))m.push('LAZADA');return m}
+function compBanner(row){const m=compMissing(row);return m.length?'<div class="rev-warn" role="alert">⚠ '+t('ยังไม่ได้กรอก','尚未填写','Please fill in')+': <b>'+t('ราคาคู่แข่ง','竞品价格','Competitor prices')+'</b> ('+m.join(', ')+')</div>':''}
+function compBlock(row){
+ if(!['offer','request'].includes(row.kind))return '';
+ const d=row.details,id=esc(row.id),buyer=workIsBuyer(),fob=compLatestFob(row);
+ const gpOf=v=>{if(!(+v>0)||!fob)return null;return revCost(fob,+v).gp};
+ const num=(key,label,val,ph,extra)=>'<label class="wk-f"><small>'+label+'</small><input class="work-sale-input wk-in'+(extra||'')+'" type="text" inputmode="decimal" data-wk-id="'+id+'" data-wk-key="'+key+'" value="'+esc(val??'')+'" placeholder="'+ph+'" aria-label="'+esc(label)+'"></label>';
+ const gpCell=(label,v)=>{const g=gpOf(v);return '<div class="wk-gp"><small>GP % @ '+label+'</small>'+(g==null?'<i>'+t('คำนวณอัตโนมัติ','自动计算','Calculated automatically')+'</i>':'<b class="'+(g<0?'neg':'')+'">'+g.toFixed(1)+'%</b>')+'</div>'};
+ let h='';
+ if(buyer)h+='<section class="card wk-card wk-comp"><p><b>'+t('ราคาคู่แข่ง','竞品价格','Competitor prices')+'</b> — '+t('HomePro ระบุราคาขายใน Shopee และ Lazada ก่อนเริ่มขั้นที่ 1 · GP% คิดจาก Landed ล่าสุดด้วยสูตรเดียวกับช่อง GP%','HomePro 在第 1 步前填写 Shopee 与 Lazada 售价 · GP% 按最新 Landed 与 GP% 栏同公式计算','HomePro enters the Shopee and Lazada prices before step 1 · GP% uses the latest Landed with the same formula as the GP% field')+'</p><div class="wk-grid2">'+
+  num('shopee','SHOPEE ฿',d.shopee,'฿',+d.shopee>0?'':' wk-miss')+gpCell('SHOPEE',d.shopee)+num('lazada','LAZADA ฿',d.lazada,'฿',+d.lazada>0?'':' wk-miss')+gpCell('LAZADA',d.lazada)+'</div></section>';
+ h+='<section class="card wk-card wk-dim"><p><b>'+t('ข้อมูลสินค้า','商品信息','Product info')+' · DIMENSION / DESCRIPTION</b> — '+t('ไม่บังคับกรอก แต่ควรกรอกให้ครบ','非必填，但建议填写完整','Optional, but please fill in')+'</p><div class="wk-dims">'+
+  num('dimW','WIDTH (CM.)',d.dimW,'CM')+'<span class="wk-x">✖</span>'+num('dimL','LENGTH (CM.)',d.dimL,'CM')+'<span class="wk-x">✖</span>'+num('dimH','HEIGHT (CM.)',d.dimH,'CM')+'</div>'+
+  '<label class="wk-f wk-desc"><small>DESCRIPTION</small><textarea class="wk-in wk-ta" rows="4" data-wk-id="'+id+'" data-wk-key="desc" placeholder="DESCRIPTION" aria-label="DESCRIPTION">'+esc(d.desc??'')+'</textarea></label></section>';
+ return '<div class="wk-wrap'+(page==='offer'?' wk-2':'')+'">'+h+'</div>';
+}
 function revBlock(row){
  const d=row.details,id=esc(row.id),isBuyer=workIsBuyer();
  const inp=(key,label,ph)=>'<input class="work-sale-input" type="text" inputmode="decimal" data-hp-id="'+id+'" data-hp-key="'+key+'" value="'+esc(d[key]??'')+'" aria-label="'+label+'" placeholder="'+ph+'"'+(canKeyWork(key)?'':' disabled')+'>';
@@ -2993,7 +3010,7 @@ function revBlock(row){
   const i=info.findIndex(r=>!r.done);return i<0?info.length-1:i;
  })();
  const todo=info.filter((r,i)=>i===cur&&r.miss.length);
- const warn=todo.length?'<div class="rev-warn" role="alert">⚠ '+t('ยังไม่ได้กรอก','尚未填写','Please fill in')+': '+todo.map(r=>'<b>'+r.n+'. '+esc(r.title)+'</b> ('+r.miss.join(', ')+')').join(' · ')+'</div>':'';
+ const cm=compMissing(row),warnItems=(cm.length?[{n:'',title:t('ราคาคู่แข่ง','竞品价格','Competitor prices'),miss:cm}]:[]).concat(todo);const warn=warnItems.length?'<div class="rev-warn" role="alert">⚠ '+t('ยังไม่ได้กรอก','尚未填写','Please fill in')+': '+warnItems.map(r=>'<b>'+(r.n?r.n+'. ':'')+esc(r.title)+'</b> ('+r.miss.join(', ')+')').join(' · ')+'</div>':'';
  const saleWarn=(info.some(r=>r.shopSaleMiss)||todo.some(r=>r.miss.some(m=>/฿$/.test(m)&&/ราคาขาย|售价|Sale/.test(m))))?'<div class="rev-warn" role="alert">⚠ <b>'+t('ต้องกรอกราคาขาย ฿ ด้วยทุกครั้ง','必须同时填写售价 ฿','The sale price ฿ must be filled in too')+'</b></div>':'';
  const fin=info.find(r=>r.cls==='rev-vd'),goApprove=!isBuyer&&fin&&!fin.miss.length&&!d.vdApproved;
  const hint=goApprove?'<div class="rev-warn rev-go" role="alert">✅ '+t('กรอก FINAL ครบแล้ว — กดปุ่ม Vendor Approve ด้านล่างเพื่อยืนยันราคา','FINAL 已填写完整 — 请点击下方 Vendor Approve 确认价格','FINAL is complete — press Vendor Approve below to confirm the price')+'</div>':'';
@@ -3050,7 +3067,7 @@ function workflowItemList(rows,now,opts={}){
    ('<span class="work-model-company" title="'+esc(row.company??'HomePro')+'">'+esc(row.company??'HomePro')+'</span>')+
    '<span class="work-model-price">'+(q.cny?'¥'+fmt(q.cny):row.kind==='request'&&(d.hpCny||d.cny)?'¥'+fmt(d.hpCny||d.cny):'—')+'</span>'+
       '<span class="work-model-status" data-st="'+(/ดำเนินการ|ยืนยันการสั่ง/.test(status)?'ok':/HomePro อนุมัติ|HomePro ยืนยัน/.test(status)?'hp':/Vendor/.test(status)?'vd':/พิจารณา/.test(status)?'rv':/เกินกำหนด/.test(status)?'late':'')+'">'+'<i class="st-tile">'+esc(status)+'</i>'+(d.sampleReq?'<em class="sample-tag"'+(workIsBuyer()&&!workDemo?' data-sample-id="'+esc(row.id)+'" role="button"':'')+'>'+t('ขอตัวอย่าง','索取样品','Sample requested')+'</em>':'')+'</span><span class="work-model-arrow" aria-hidden="true">›</span></summary>'+
-   '<div class="work-model-details">'+(isField?'<article class="card"><div class="sale-mkt"><label>'+t('ราคาขาย ฿','售价 ฿','Sale ฿')+' '+saleBox('')+'</label><label>'+t('ราคาตลาด ฿','市场价 ฿','Market price ฿')+' '+mktBox()+'</label></div><p>Landed '+landedBox()+' · GP '+(cost.gp!=null?fmt(cost.gp)+'%':'<span class="auto-ph">'+t('คำนวณอัตโนมัติ','自动计算','Auto-calculated')+'</span>')+' · '+t('จำนวน','数量','Qty')+' '+fmt(+d.qty||null)+'</p></article>'+revBlock(row):isReq?(pg==='offer'&&accountState?.owner!==true?'':revBlock(row))+'<article class="card">'+actionsRow(row)+'</article>':'')+(!workIsBuyer()&&['field','offer','request'].includes(pg)?revBlock(row)+'<article class="card">'+actionsRow(row)+'</article>':'')+(isReq||row.kind==='request'||row.kind==='offer'?'':workDetail(row,now))+'</div></details></div>';
+   '<div class="work-model-details">'+(isField?'<article class="card"><div class="sale-mkt"><label>'+t('ราคาขาย ฿','售价 ฿','Sale ฿')+' '+saleBox('')+'</label><label>'+t('ราคาตลาด ฿','市场价 ฿','Market price ฿')+' '+mktBox()+'</label></div><p>Landed '+landedBox()+' · GP '+(cost.gp!=null?fmt(cost.gp)+'%':'<span class="auto-ph">'+t('คำนวณอัตโนมัติ','自动计算','Auto-calculated')+'</span>')+' · '+t('จำนวน','数量','Qty')+' '+fmt(+d.qty||null)+'</p></article>'+revBlock(row):isReq?(pg==='offer'&&accountState?.owner!==true?compBanner(row):revBlock(row))+compBlock(row)+'<article class="card">'+actionsRow(row)+'</article>':'')+(!workIsBuyer()&&['field','offer','request'].includes(pg)?revBlock(row)+'<article class="card">'+actionsRow(row)+'</article>':'')+(isReq||row.kind==='request'||row.kind==='offer'?'':workDetail(row,now))+'</div></details></div>';
  }).join('');
  const available=pageRows.filter(canSel);
  return (opts.as&&!opts.sel?'':opts.sel?tabBatchBar(rows)+workCompareCard(rows):workBatchForm(rows)+workCompareCard(rows))+'<div class="work-list work-list-selectable'+'"><div class="work-list-entry work-list-header">'+
@@ -3395,6 +3412,18 @@ document.addEventListener('change',async event=>{
  if(['wcFx','wcFee'].includes(event.target.name)){
   const key=event.target.name==='wcFx'?'fx':'fee',v=+event.target.value;
   workCalc={...workCalc,[key]:Number.isFinite(v)&&v>0?v:(key==='fx'?4.8:1)};persist('ys-workcalc',workCalc);if(workIsBuyer())postWork('/rates',{fx:workCalc.fx,fee:workCalc.fee}).catch(()=>message(t('บันทึกเรทไม่สำเร็จ','汇率保存失败','Could not save the rate')));render();return;
+ }
+if(event.target.dataset?.wkId){
+  const key=event.target.dataset.wkKey,id=event.target.dataset.wkId,row=workFind(r=>r.id===id),isText=key==='desc',raw=isText?event.target.value.trim():event.target.value.trim().replace(/,/g,'');
+  if(!row||workDemo||!['shopee','lazada','dimW','dimL','dimH','desc'].includes(key))return;
+  const keepOpen=()=>{const open=new Set([...document.querySelectorAll('.work-model[open] .work-reference')].map(e=>e.textContent));render();document.querySelectorAll('.work-model').forEach(m=>{if(open.has(m.querySelector('.work-reference')?.textContent))m.open=true})};
+  if(!isText&&raw!==''&&!(+raw>0)){message(t('ต้องเป็นตัวเลขมากกว่า 0','必须为大于 0 的数字','Enter a number above 0.'));keepOpen();return}
+  try{
+   await postWork('/action',{id,action:'sale',[key]:isText?raw.slice(0,1000):(raw===''?null:+raw)});
+   if(raw==='')delete row.details[key];else row.details[key]=isText?raw.slice(0,1000):+raw;
+   keepOpen();
+  }catch(error){message(workErrorLabel(error));keepOpen()}
+  return;
  }
  if(event.target.dataset?.hpId){
   const key=event.target.dataset.hpKey,id=event.target.dataset.hpId,raw=event.target.value.trim().replace(/,/g,''),row=workFind(r=>r.id===id);
@@ -4842,6 +4871,14 @@ html #trip-gate .tg-grid.tg-vdgrid{grid-template-columns:1fr!important;gap:16px!
 html #trip-bar button.tb-sw,html #trip-bar button.tb-ck,html #trip-bar button.tb-pi{background:none!important;border:0!important;box-shadow:none!important;width:50px;height:50px}html #trip-bar button.tb-sw img,html #trip-bar button.tb-ck img,html #trip-bar button.tb-pi img{width:40px;height:40px;filter:drop-shadow(1.5px 0 0 #fff) drop-shadow(-1.5px 0 0 #fff) drop-shadow(0 1.5px 0 #fff) drop-shadow(0 -1.5px 0 #fff) drop-shadow(1px 1px 0 #fff) drop-shadow(-1px -1px 0 #fff) drop-shadow(1px -1px 0 #fff) drop-shadow(-1px 1px 0 #fff) drop-shadow(0 3px 5px rgba(0,0,60,.35))}
 #trip-bar i.tb-ico{display:inline-flex;align-items:center;justify-content:center;font-style:normal}#trip-bar i.tb-ico .ui{margin:0}
 .tg-vd-kb{position:absolute;right:22px;bottom:26px;z-index:4;width:34px;height:34px;min-height:0;padding:0;border:0;border-radius:10px;background:rgba(11,26,92,.1)!important;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;cursor:pointer}.tg-vd-kb i{display:block;width:5px;height:5px;border-radius:50%;background:#0B1A5C}.tg-vd-pop{position:absolute;right:22px;bottom:64px;z-index:6;min-width:140px;padding:6px;border-radius:14px;background:#fff;box-shadow:0 10px 28px -6px rgba(10,20,80,.45);display:grid;gap:4px}.tg-vd-pop button{display:flex;align-items:center;gap:8px;min-height:40px;padding:6px 12px;border:0;border-radius:10px;background:#f1f4ff!important;color:#0B1A5C!important;font-weight:800;text-align:left}.tg-vd-pop button.bad{color:#c0392b!important;background:#fdecea!important}.vd-edit-ov{position:fixed;inset:0;z-index:60;background:rgba(5,10,50,.55);display:flex;align-items:center;justify-content:center;padding:16px}.vd-edit{width:min(720px,100%);max-height:92vh;overflow:auto;background:#fff;border-radius:22px;padding:18px;color:#0B1A5C}.vd-edit h2{margin:0 0 10px}.vd-edit label{display:grid;gap:6px;font-weight:700;margin-bottom:12px}.vd-edit input[name=vd-edit-name]{min-height:46px;padding:8px 12px;border:1.5px solid #cfd8ff;border-radius:12px;font:inherit}.vd-edit-msg{min-height:1.2em;margin:8px 0;color:#c0392b;font-weight:700}.vd-edit-btns{display:flex;gap:10px;position:sticky;bottom:0;background:#fff;padding-top:8px}
+.wk-wrap{display:grid;gap:14px;margin:14px 0}@media(min-width:900px){.wk-wrap.wk-2{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}}
+.wk-card{padding:18px;border-radius:24px;margin:0}.wk-card>p{margin:0 0 12px;line-height:1.7;color:#52617a}.wk-card>p b{color:#6b4a00}
+.wk-comp{background:#fffbea;border:2px solid #f2dc8a}.wk-dim{background:#f7faff;border:2px solid #c9d8f7}.wk-dim>p b{color:#2447d6}
+.wk-grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.wk-f{display:grid;gap:6px;padding:12px;background:#fff;border-radius:18px;box-shadow:0 2px 8px rgba(30,50,120,.08);min-width:0}.wk-f small,.wk-gp small{font-weight:700;color:#6b7690;text-transform:uppercase}
+.wk-in{width:100%;min-height:52px;padding:8px 12px;border:2px solid #d6def4;border-radius:14px;background:#fff;font:inherit;font-size:1.05rem;color:#0b0f14}.wk-in.wk-miss{border:3px solid #d23a4a;background:#fdf0f0}.wk-in:focus{outline:3px solid rgba(58,91,255,.35)}
+.wk-gp{display:grid;align-content:start;gap:6px;padding:12px;background:#fff;border-radius:18px;box-shadow:0 2px 8px rgba(30,50,120,.08)}.wk-gp i{font-weight:700;color:#4a5570}.wk-gp b{font-size:1.5rem;color:#157f3b}.wk-gp b.neg{color:#c0392b}
+.wk-dims{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:end}.wk-x{padding-bottom:22px;color:#52617a;font-size:.8rem}
+.wk-desc{margin-top:12px;background:none;box-shadow:none;padding:0}.wk-ta{min-height:120px;border:3px solid #0b0f14;border-radius:18px;resize:vertical}
 html,body{overflow-x:hidden;max-width:100%;overscroll-behavior-x:none}body{touch-action:pan-y pinch-zoom}
 @media(min-width:1100px){html,body{overflow-x:clip!important}html #trip-bar{position:sticky!important;top:0!important;z-index:29!important}}
 @media(max-width:1099px){html .wl-r2 input,html .wl-pair input,html .wm input,html .wm select{font-size:16px!important}}

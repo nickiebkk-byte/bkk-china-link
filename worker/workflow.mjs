@@ -47,7 +47,7 @@ async function workflowAPI({request,url,db,member,userId,json,owner=false,trip})
    if(row.kind==='offer'&&!d.updRole&&row.author_role==='vendor'&&!['hpCny','hpQty','hpSale','hrCny','hrQty','hrSale','vdCny','vdQty','vdSale','hpApproved','vdApproved'].some(k=>d[k]))d.updRole='vd';
    if(['offer','request','field'].includes(row.kind)){const fobOk=(+d.vdCny>0||(row.kind==='request'&&+d.quote?.cny>0))&&(+d.vdQty>0||(row.kind==='request'&&+d.quote?.qty>0));d.stage=d.hpApproved&&d.vdApproved?'done':d.hpApproved?'vda':d.vdApproved?'hp':d.updRole==='hp'?'vd':d.updRole==='vd'?'start':!fobOk?'vd':'start'}
    const seeHp={};if(!buyer)for(const k of (row.kind==='request'?['hpCny','hpQty','hrCny','hrQty']:['hrCny','hrQty','hpCny','hpQty']))if(d[k]!==undefined)seeHp[k]=d[k];
-   if(!buyer)for(const key of ['mc','wishMc','sale','market','landed','gp','hpCny','hpQty','hpSale','vdSale','v1Sale','hrCny','hrQty','hrSale','hpApproved','hpBy'])delete d[key];
+   if(!buyer)for(const key of ['mc','shopee','lazada','wishMc','sale','market','landed','gp','hpCny','hpQty','hpSale','vdSale','v1Sale','hrCny','hrQty','hrSale','hpApproved','hpBy'])delete d[key];
    if(!buyer&&row.kind==='field')for(const key of hideFromVendor)if(!(d.upBy==='vendor'&&['cny','moq','vendor','shop','booth'].includes(key)))delete d[key];
    Object.assign(d,seeHp);
    return {...row,details:d,history:JSON.parse(history)};
@@ -122,7 +122,7 @@ async function workflowAPI({request,url,db,member,userId,json,owner=false,trip})
  if(action==='sale'){
   const vendorKeys=['v1Cny','v1Qty','vdCny','vdQty','vdApproved'];
   for(const k of Object.keys(data)){
-   if(['id','action','note'].includes(k))continue;
+   if(['id','action','note','dimW','dimL','dimH','desc'].includes(k))continue;
    const allowed=owner||(buyer?!vendorKeys.includes(k):(vendorKeys.includes(k)||k==='cny'||k==='qty'));
    if(!allowed)return json({error:'forbidden'},403);
   }
@@ -142,6 +142,20 @@ async function workflowAPI({request,url,db,member,userId,json,owner=false,trip})
    const value=workAmount(raw,/qty$/i.test(key));
    if(!value)return json({error:'invalid'},400);
    details[key]=value;
+  }
+  // Competitor prices (HomePro only) and product dimension / description (HomePro or Vendor); none of them moves the stage.
+  for(const key of ['shopee','lazada','dimW','dimL','dimH']){
+   if(!(key in data))continue;
+   if((key==='shopee'||key==='lazada')&&!buyer)return json({error:'forbidden'},403);
+   const raw=data[key];
+   if(raw===null||raw===''){delete details[key];continue}
+   const value=workAmount(raw);
+   if(!value)return json({error:'invalid'},400);
+   details[key]=value;
+  }
+  if('desc' in data){
+   const text=workText(data.desc,1000);
+   if(text)details.desc=text;else delete details.desc;
   }
   if('mc' in data){
    if(!buyer)return json({error:'forbidden'},403);
