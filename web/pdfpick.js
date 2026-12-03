@@ -77,14 +77,15 @@ async function sendPicks(){
  const v=vendorsNow(),due=new Date(Date.now()+7*86400000+7*3600000).toISOString().slice(0,10);
   const run=async f=>{
   const vd=f.vd;if(!/^vd-/.test(vd||'')){message(t('กรุณาเลือก Vendor','请选择供应商','Choose a vendor'));return false}
-  const name=(window.__vds||[]).find(x=>x.id===vd)?.name||(v.fixed?v.list[0]?.name:'')||'';
-  const btn=$('[data-pp=send]');btn.disabled=true;let ok=0,bad=0;const left=[];
+  const name=(S&&S.coName&&vd==='vd-'+S.co?S.coName:'')||(window.__vds||[]).find(x=>x.id===vd)?.name||(v.fixed?v.list[0]?.name:'')||'';
+  if(!name){message(t('ไม่พบชื่อ Vendor ของไฟล์นี้','找不到该文件的供应商名称','Vendor name not found for this file'));return false}
+  const btn=$('[data-pp=send]');btn.disabled=true;let ok=0,bad=0,why='';const left=[];
   for(const p of [...S.picks]){
    try{const nid=crypto.randomUUID();await postWork('',{id:nid,kind:'field',name:p.name,model:p.model,qty:p.qty||undefined,source:'upload',file:S.name,vendor:name,companyId:vd.slice(3),photo:p.photo});
-    ok++;if(S){S.picks=S.picks.filter(x=>x!==p);tray()}}catch{bad++;left.push(p)}
+    ok++;if(S){S.picks=S.picks.filter(x=>x!==p);tray()}}catch(e){bad++;left.push(p);why=e&&e.message||''}
   }
   if(S){S.picks=S.picks.filter(x=>left.includes(x));tray()}btn.disabled=false;
-  message(t('เก็บเข้า CATALOG (Vendor '+name+') แล้ว '+ok+' รุ่น'+(bad?' · ไม่สำเร็จ '+bad:''),'已存入 CATALOG（'+name+'）'+ok+' 个型号'+(bad?'，失败 '+bad:''),'Saved '+ok+' models to CATALOG ('+name+')'+(bad?' · '+bad+' failed':'')));
+  message(t('เก็บเข้า CATALOG (Vendor '+name+') แล้ว '+ok+' รุ่น'+(bad?' · ไม่สำเร็จ '+bad+(why?' ('+why+')':''):''),'已存入 CATALOG（'+name+'）'+ok+' 个型号'+(bad?'，失败 '+bad:''),'Saved '+ok+' models to CATALOG ('+name+')'+(bad?' · '+bad+' failed':'')));
   if(typeof fetchWork==='function')fetchWork('field').then(()=>{if(ok&&!bad&&S){close();const g=document.querySelector('[data-page=catalog]');if(g&&page!=='catalog')g.click();else render()}else if(page==='catalog')render()});
  };
  const known=S.co?'vd-'+S.co:(v.fixed?v.cur:'');
@@ -108,8 +109,8 @@ window.pdfThumb=async data=>{
   let q=.8,d=cv.toDataURL('image/jpeg',q);while(d.length>280000&&q>.3){q-=.1;d=cv.toDataURL('image/jpeg',q)}
   return d.split(',')[1]}finally{doc.destroy?.()}
 };
-window.openPdfPicker=async(id,name,co)=>{
- S={id,name,co:co||'',page:1,zoom:1,picks:[],rect:null,crop:false,doc:null};shell();$('.pp-hint').textContent=t('กำลังโหลดไฟล์…','正在加载文件…','Loading file…');
+window.openPdfPicker=async(id,name,co,coName)=>{
+ S={id,name,co:co||'',coName:coName||'',page:1,zoom:1,picks:[],rect:null,crop:false,doc:null};shell();$('.pp-hint').textContent=t('กำลังโหลดไฟล์…','正在加载文件…','Loading file…');
  try{
   const m=await pdfjs(),res=await fetch('/api/files/get?id='+encodeURIComponent(id));if(!res.ok)throw Error();
   S.doc=await m.getDocument({data:new Uint8Array(await res.arrayBuffer()),wasmUrl:'/vendor/'}).promise;
