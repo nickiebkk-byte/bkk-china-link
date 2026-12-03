@@ -1288,6 +1288,7 @@ function render(){
  by('lang').value=language;
  document.documentElement.lang=language==='zh'?'zh-Hans':language;
  const approved=accountState?.member?.status==='approved';
+ if(approved&&!window.__pgInit){window.__pgInit=1;if(accountState.member.role==='vendor'&&page==='scan'){page='catalog';setTimeout(async()=>{try{await fetchWork('field');render();loadPdfFiles()}catch{}},0)}}
  by('workspace').hidden=!approved||accountOpen;
  by('account').hidden=approved&&!accountOpen;
  if(approved&&!accountOpen){document.body.classList.remove('lg-on');by('account').parentElement.classList.remove('lg-mode')}
