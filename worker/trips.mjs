@@ -26,6 +26,23 @@ async function resolveTrip({request,db,member,owner,env}){
 async function tripsAPI({request,url,db,member,json,owner}){
  if(member?.status!=='approved')return json({error:'forbidden'},403);
  const buyer=owner||member.role==='homepro';
+ if(request.method==='POST'&&url.pathname==='/api/trips/vendor/edit'){
+  if(!owner)return json({error:'forbidden'},403);
+  if(request.headers.get('Origin')!==url.origin||!request.headers.get('Content-Type')?.startsWith('application/json'))return json({error:'forbidden'},403);
+  const d=await request.json().catch(()=>null);
+  const cid=typeof d?.id==='string'&&d.id.startsWith('vd-')?d.id.slice(3):'';
+  const c=cid?await db.prepare('SELECT id,name FROM companies WHERE id=?').bind(cid).first():null;
+  if(!c)return json({error:'not_found'},404);
+  const name=typeof d.name==='string'?d.name.trim().replace(/\s+/g,' ').slice(0,150):'';
+  const icons=Array.isArray(d.icons)?[...new Set(d.icons.map(Number))].filter(n=>Number.isInteger(n)&&n>=0&&n<100):[];
+  if(!name||icons.length!==4)return json({error:'invalid'},400);
+  const dup=await db.prepare('SELECT id FROM companies WHERE lower(name)=lower(?) AND id<>?').bind(name,cid).first();
+  if(dup)return json({error:'exists'},409);
+  await ensureVendorTrips(db);
+  await db.prepare('UPDATE companies SET name=?,icons=? WHERE id=?').bind(name,icons.join(','),cid).run();
+  await ensureVendorTrips(db);
+  return json({ok:true,id:vdId(cid),name,icons:icons.join(',')});
+ }
  if(request.method==='POST'&&url.pathname==='/api/trips/vendor'){
   if(!buyer)return json({error:'forbidden'},403);
   if(request.headers.get('Origin')!==url.origin||!request.headers.get('Content-Type')?.startsWith('application/json'))return json({error:'forbidden'},403);

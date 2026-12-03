@@ -117,6 +117,13 @@ r=await req('POST','/api/account/icons',{body:{icons:[10,20,30,99]},cookie:vCk})
 r=await req('POST','/api/account/icons',{body:{icons:[1,2,3,4]},cookie:hpCk}); ok('non-vendor cannot set icons',r.status===403);
 r=await req('POST','/api/account/icons',{body:{icons:[7,50,12,88]},cookie:vCk});
 r=await req('GET','/api/trips',{cookie:adminCk}); ok('trips list carries the vendor icons',r.data.trips.find(t=>t.name==='New Yiwu Co')?.icons==='7,50,12,88');
+{const tid=r.data.trips.find(t=>t.name==='New Yiwu Co')?.id;
+ let e=await req('POST','/api/trips/vendor/edit',{body:{id:tid,name:'New Yiwu Co 2',icons:[1,2,3,4]},cookie:hpCk}); ok('only admin edits a vendor',e.status===403);
+ e=await req('POST','/api/trips/vendor/edit',{body:{id:tid,name:'New Yiwu Co 2',icons:[1,2,3]},cookie:adminCk}); ok('vendor edit needs 4 icons',e.status===400);
+ e=await req('POST','/api/trips/vendor/edit',{body:{id:tid,name:'  ',icons:[1,2,3,4]},cookie:adminCk}); ok('vendor edit needs a name',e.status===400);
+ e=await req('POST','/api/trips/vendor/edit',{body:{id:tid,name:'New Yiwu Co 2',icons:[1,2,3,4]},cookie:adminCk}); ok('admin edits vendor name and icons',e.status===200);
+ e=await req('GET','/api/trips',{cookie:adminCk}); const nt=e.data.trips.find(x=>x.id===tid); ok('trips list shows the edited vendor',nt&&nt.name==='New Yiwu Co 2'&&nt.icons==='1,2,3,4');
+ e=await req('POST','/api/trips/vendor/edit',{body:{id:tid,name:'New Yiwu Co',icons:[7,50,12,88]},cookie:adminCk}); ok('admin restores vendor',e.status===200)}
 r=await req('GET','/api/account',{cookie:adminCk}); ok('company appears in vendor list after approval',r.data.companies.some(c=>c.name==='New Yiwu Co'));
 r=await req('GET','/api/account',{cookie:vCk}); ok('vendor now approved and scoped to own company',r.data.member.status==='approved'&&r.data.member.company==='New Yiwu Co');
 const hpRow=(await req('GET','/api/account',{cookie:adminCk})).data.requests.find(x=>x.email==='a@homepro.co.th');
