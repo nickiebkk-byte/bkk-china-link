@@ -1222,6 +1222,7 @@ html .rev-row.need .rev-n{animation:revbounce 1s ease-in-out infinite}
 @keyframes revbounce{0%,100%{transform:translateY(0)}50%{transform:translateY(10px)}}
 @media(prefers-reduced-motion:reduce){html .rev-row.need .rev-n{animation:none}}
 .rev-row.later{display:none!important}
+html .rev-row.need .cn{box-shadow:0 0 0 3px #FFD60A;border-radius:14px}
 .rev-warn.rev-go{background:#EAFBD0;border-color:#7CC62F}
 .wa-ap.go{outline:3px solid #FFD60A;outline-offset:2px;animation:apgo 1.2s ease-in-out infinite}
 @keyframes apgo{50%{transform:scale(1.03)}}
@@ -2930,7 +2931,7 @@ function revCost(unit,sale){
 function revBlock(row){
  const d=row.details,id=esc(row.id),isBuyer=workIsBuyer();
  const inp=(key,label,ph)=>'<input class="work-sale-input" type="text" inputmode="decimal" data-hp-id="'+id+'" data-hp-key="'+key+'" value="'+esc(d[key]??'')+'" aria-label="'+label+'" placeholder="'+ph+'"'+(canKeyWork(key)?'':' disabled')+'>';
- const cell=(label,body)=>'<div><small>'+label+'</small>'+body+'</div>';
+ const cell=(label,body,m)=>'<div'+(m?' class="cn"':'')+'><small>'+label+'</small>'+body+'</div>';
  const showFinal=workFinalOn(row);
  const isRq0=row.kind==='request',info=[],roleKey=k=>isBuyer?!vendorOnlyKeys.includes(k):(vendorOnlyKeys.includes(k)||k==='cny'||k==='qty');
  const row3=(cls,title,note,fobHtml,qtyHtml,fobVal,qtyVal,saleHtml,saleVal,keys)=>{
@@ -2938,12 +2939,13 @@ function revBlock(row){
   if(cls==='rev-vd'&&!showFinal)return '';
   const c=revCost(fobVal,saleVal),q=+qtyVal>0?+qtyVal:null;
   const hpView=!isBuyer;const n=info.length+1,vals=[fobVal,qtyVal,saleVal],lab=['FOB ¥',t('จำนวน','数量','Qty'),t('ราคาขาย ฿','售价 ฿','Sale ฿')];
+  const mf=[0,1,2].map(i=>!!keys&&!(i===2&&(!isBuyer||cls==='rev-shop'))&&roleKey(keys[i])&&!(+vals[i]>0));
   const miss=[];(keys||[]).forEach((k,i)=>{if(i===2&&(!isBuyer||cls==='rev-shop'))return;if(roleKey(k)&&!(+vals[i]>0))miss.push(lab[i])});
   info.push({n,title,miss,cls,fill:vals.some(v=>+v>0),done:+fobVal>0&&+qtyVal>0});
   return '<div class="rev-row '+cls+'@@'+n+'@@"><i class="rev-n" aria-hidden="true">'+n+'</i><strong>'+title+'<small class="rev-note"> — '+note+'</small></strong><div class="rev-grid">'+
-   cell('FOB ¥',fobHtml)+cell(t('จำนวน','数量','Qty'),qtyHtml)+
+   cell('FOB ¥',fobHtml,mf[0])+cell(t('จำนวน','数量','Qty'),qtyHtml,mf[1])+
    (hpView?'<div class="cell-blank" aria-hidden="true"></div>':cell('LANDED ฿','<span>'+(c.landed!=null?'฿'+fmt(c.landed):'<span class="auto-ph">'+t('คำนวณอัตโนมัติ','自动计算','Auto-calculated')+'</span>')+'</span>'))+
-   (isBuyer?cell(t('ราคาขาย ฿','售价 ฿','Sale ฿'),saleHtml):'<div class="cell-blank" aria-hidden="true"></div>')+
+   (isBuyer?cell(t('ราคาขาย ฿','售价 ฿','Sale ฿'),saleHtml,mf[2]):'<div class="cell-blank" aria-hidden="true"></div>')+
    (isBuyer?cell('GP %','<span>'+(c.gp!=null?fmt(c.gp)+'%':'<span class="auto-ph">'+t('คำนวณอัตโนมัติ','自动计算','Auto-calculated')+'</span>')+'</span>'):'<div class="cell-blank" aria-hidden="true"></div>')+
    (hpView?'<div class="cell-blank" aria-hidden="true"></div>':cell(t('ยอดสั่ง ฿','订购金额 ฿','Order ฿'),'<span>'+(c.landed!=null&&q?'฿'+fmt(c.landed*q):'<span class="auto-ph">'+t('คำนวณอัตโนมัติ','自动计算','Auto-calculated')+'</span>')+'</span>'))+
   '</div></div>';
@@ -2968,9 +2970,10 @@ function revBlock(row){
  const cur=(i=>i<0?info.length-1:i)(info.findIndex(r=>!r.done));
  const todo=info.filter((r,i)=>i===cur&&r.miss.length);
  const warn=todo.length?'<div class="rev-warn" role="alert">⚠ '+t('ยังไม่ได้กรอก','尚未填写','Please fill in')+': '+todo.map(r=>'<b>'+r.n+'. '+esc(r.title)+'</b> ('+r.miss.join(', ')+')').join(' · ')+'</div>':'';
+ const saleWarn=todo.some(r=>r.miss.some(m=>/฿$/.test(m)&&/ราคาขาย|售价|Sale/.test(m)))?'<div class="rev-warn" role="alert">⚠ <b>'+t('ต้องกรอกราคาขาย ฿ ด้วยทุกครั้ง','必须同时填写售价 ฿','The sale price ฿ must be filled in too')+'</b></div>':'';
  const fin=info.find(r=>r.cls==='rev-vd'),goApprove=!isBuyer&&fin&&!fin.miss.length&&!d.vdApproved;
  const hint=goApprove?'<div class="rev-warn rev-go" role="alert">✅ '+t('กรอก FINAL ครบแล้ว — กดปุ่ม Vendor Approve ด้านล่างเพื่อยืนยันราคา','FINAL 已填写完整 — 请点击下方 Vendor Approve 确认价格','FINAL is complete — press Vendor Approve below to confirm the price')+'</div>':'';
- return '<div class="work-rev">'+warn+hint+body.replace(/@@(\d+)@@/g,(m,k)=>{const r=info[k-1];return (k-1===cur&&d.stage!=='done'?' need':'')+(k-1<=top?' reached':'')+(k-1>cur?' later':'')})+'</div>';
+ return '<div class="work-rev">'+warn+saleWarn+hint+body.replace(/@@(\d+)@@/g,(m,k)=>{const r=info[k-1];return (k-1===cur&&d.stage!=='done'?' need':'')+(k-1<=top?' reached':'')+(k-1>cur?' later':'')})+'</div>';
 }
 function workCalcBar(){
  return '<section class="card calc-card"><div class="calc-bar">'+
