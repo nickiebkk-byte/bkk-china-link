@@ -2971,7 +2971,8 @@ function revBlock(row){
  const top=Math.max(0,...info.map((r,i)=>r.fill?i:0));
  const cur=(()=>{
   const st=d.stage,idxOf=cl=>info.map((r,i)=>r.cls===cl?i:-1).filter(i=>i>=0);
-  if(st==='vd'||st==='start'){const l=idxOf(st==='vd'?'rev-shop':'rev-hp');if(l.length)return l.find(i=>!info[i].done)??l.at(-1)}
+  if(st==='vd'){const l=[...idxOf('rev-shop'),...idxOf('rev-vd')];if(l.length)return l.find(i=>!info[i].done)??l.at(-1)}
+  if(st==='start'){const l=idxOf('rev-hp');if(l.length)return l.find(i=>!info[i].done)??l.at(-1)}
   if(st==='hp'||st==='vda'||st==='done'){const l=idxOf('rev-vd');if(l.length)return l[0]}
   const i=info.findIndex(r=>!r.done);return i<0?info.length-1:i;
  })();
