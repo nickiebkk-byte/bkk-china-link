@@ -46,7 +46,7 @@ async function workflowAPI({request,url,db,member,userId,json,owner=false,trip})
    if(d.card){d.hasCard=true;delete d.card}
    if(row.kind==='offer'&&!d.updRole&&row.author_role==='vendor'&&!['hpCny','hpQty','hpSale','hrCny','hrQty','hrSale','vdCny','vdQty','vdSale','hpApproved','vdApproved'].some(k=>d[k]))d.updRole='vd';
    if(['offer','request','field'].includes(row.kind)){const fobOk=(+d.vdCny>0||(row.kind==='request'&&+d.quote?.cny>0))&&(+d.vdQty>0||(row.kind==='request'&&+d.quote?.qty>0));d.stage=d.hpApproved&&d.vdApproved?'done':d.hpApproved?'vda':d.vdApproved?'hp':d.updRole==='hp'?'vd':d.updRole==='vd'?'start':!fobOk?'vd':'start'}
-   const seeHp={};if(!buyer)for(const k of (row.kind==='request'?['hrCny','hrQty']:['hrCny','hrQty','hpCny','hpQty']))if(d[k]!==undefined)seeHp[k]=d[k];
+   const seeHp={};if(!buyer)for(const k of (row.kind==='request'?['hpCny','hpQty','hrCny','hrQty']:['hrCny','hrQty','hpCny','hpQty']))if(d[k]!==undefined)seeHp[k]=d[k];
    if(!buyer)for(const key of ['mc','wishMc','sale','market','landed','gp','hpCny','hpQty','hpSale','vdSale','v1Sale','hrCny','hrQty','hrSale','hpApproved','hpBy'])delete d[key];
    if(!buyer&&row.kind==='field')for(const key of hideFromVendor)if(!(d.upBy==='vendor'&&['cny','moq','vendor','shop','booth'].includes(key)))delete d[key];
    Object.assign(d,seeHp);

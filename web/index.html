@@ -2941,7 +2941,6 @@ function revBlock(row){
  const showFinal=workFinalOn(row);
  const isRq0=row.kind==='request',info=[],roleKey=k=>isBuyer?!vendorOnlyKeys.includes(k):(vendorOnlyKeys.includes(k)||k==='cny'||k==='qty');
  const row3=(cls,title,note,fobHtml,qtyHtml,fobVal,qtyVal,saleHtml,saleVal,keys)=>{
-  if(!isBuyer&&cls==='rev-hp'&&isRq0&&keys?.[0]==='hpCny')return '';
   if(cls==='rev-vd'&&!showFinal)return '';
   const c=revCost(fobVal,saleVal),q=+qtyVal>0?+qtyVal:null;
   const hpView=!isBuyer;const n=info.length+1,vals=[fobVal,qtyVal,saleVal],lab=['FOB ¥',t('จำนวน','数量','Qty'),t('ราคาขาย ฿','售价 ฿','Sale ฿')];
