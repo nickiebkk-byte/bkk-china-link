@@ -79,13 +79,15 @@ async function sendPicks(){
   const vd=f.vd;if(!/^vd-/.test(vd||'')){message(t('กรุณาเลือก Vendor','请选择供应商','Choose a vendor'));return false}
   const name=(S&&S.coName&&vd==='vd-'+S.co?S.coName:'')||(window.__vds||[]).find(x=>x.id===vd)?.name||(v.fixed?v.list[0]?.name:'')||'';
   if(!name){message(t('ไม่พบชื่อ Vendor ของไฟล์นี้','找不到该文件的供应商名称','Vendor name not found for this file'));return false}
-  const btn=$('[data-pp=send]');btn.disabled=true;let ok=0,bad=0,why='';const left=[];
+  const btn=$('[data-pp=send]');btn.disabled=true;let ok=0,bad=0,why='',wsTo='';const left=[];
   for(const p of [...S.picks]){
-   try{const nid=crypto.randomUUID();await postWork('',{id:nid,kind:'field',name:p.name,model:p.model,qty:p.qty||undefined,source:'upload',file:S.name,vendor:name,companyId:vd.slice(3),photo:p.photo});
-    ok++;if(S){S.picks=S.picks.filter(x=>x!==p);tray()}}catch(e){bad++;left.push(p);why=e&&e.message||''}
+   try{const nid=crypto.randomUUID();const rs=await postWork('',{id:nid,kind:'field',name:p.name,model:p.model,qty:p.qty||undefined,source:'upload',file:S.name,vendor:name,companyId:vd.slice(3),photo:p.photo});
+    if(rs&&rs.trip)wsTo=rs.trip;ok++;if(S){S.picks=S.picks.filter(x=>x!==p);tray()}}catch(e){bad++;left.push(p);why=e&&e.message||''}
   }
   if(S){S.picks=S.picks.filter(x=>left.includes(x));tray()}btn.disabled=false;
   message(t('เก็บเข้า CATALOG (Vendor '+name+') แล้ว '+ok+' รุ่น'+(bad?' · ไม่สำเร็จ '+bad+(why?' ('+why+')':''):''),'已存入 CATALOG（'+name+'）'+ok+' 个型号'+(bad?'，失败 '+bad:''),'Saved '+ok+' models to CATALOG ('+name+')'+(bad?' · '+bad+' failed':'')));
+  const cur=(()=>{try{return typeof curTrip==='function'?curTrip():''}catch{return ''}})();
+  if(ok&&wsTo&&cur&&cur!=='ALL'&&cur!==wsTo){bad=bad||0;alert(t('บันทึกแล้ว แต่รุ่นไปอยู่ใน workspace ของ '+name+' ('+wsTo+') ไม่ใช่ที่เปิดอยู่ ('+cur+') จึงไม่ขึ้นในรายการนี้','已保存，但型号在 '+name+' 的工作区（'+wsTo+'），不在当前工作区（'+cur+'）','Saved, but the models went to another workspace ('+wsTo+'), not the open one ('+cur+')'))}
   if(typeof fetchWork==='function')fetchWork('field').then(()=>{if(ok&&!bad&&S){close();const g=document.querySelector('[data-page=catalog]');if(g&&page!=='catalog')g.click();else render()}else if(page==='catalog')render()});
  };
  const known=S.co?'vd-'+S.co:(v.fixed?v.cur:'');
