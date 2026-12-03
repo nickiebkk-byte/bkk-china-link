@@ -59,7 +59,7 @@ function addPick(){
   S.picks.push({name:f.name.trim(),model:(f.model||'').trim(),qty:Math.round(Number(f.qty))||null,cny:Number(f.cny)>0?Number(f.cny):null,photo:cropPhoto(),page:S.page});tray();clearSel();
  });
 }
-function sendPicks(){
+async function sendPicks(){
  if(!S.picks.length){message(t('ยังไม่ได้เลือกรุ่น กด “เพิ่มรุ่นที่เลือก” ก่อน','还没有选择型号','No models picked yet'));return}
  if(!workIsBuyer()){
   if(!confirm(t('เก็บ '+S.picks.length+' รุ่นเข้า CATALOG ของคุณ ? จากนั้นเลือกแล้วกด “ส่งเสนอ Offer” ได้','将 '+S.picks.length+' 个型号存入您的 CATALOG？之后可选择并发送报价','Save '+S.picks.length+' models to your CATALOG? You can then select them and send as offers.')))return;
@@ -75,10 +75,9 @@ function sendPicks(){
   return;
  }
  const v=vendorsNow(),due=new Date(Date.now()+7*86400000+7*3600000).toISOString().slice(0,10);
- ask((v.fixed?'<p><b>Vendor:</b> '+esc(v.list[0]?.name||'')+'</p><input type="hidden" name="vd" value="'+esc(v.cur)+'">':'<label>Vendor<select name="vd" required><option value="">'+t('— เลือก Vendor —','— 选择供应商 —','— Select vendor —')+'</option>'+v.list.map(x=>'<option value="'+esc(x.id)+'" '+(x.id===v.cur?'selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select></label>')+
-  '<p class="muted">'+t('เก็บเข้า CATALOG ก่อน แล้วกด “ยืนยันส่ง Vendor” ในหน้า CATALOG เพื่อส่งไป REQUEST','先存入 CATALOG，再在 CATALOG 点“确认发给供应商”发送到询价','Saved to CATALOG first; press “Confirm send to vendor” there to send it to REQUEST')+' · '+S.picks.length+' '+t('รุ่น','个型号','models')+'</p>',async f=>{
+  const run=async f=>{
   const vd=f.vd;if(!/^vd-/.test(vd||'')){message(t('กรุณาเลือก Vendor','请选择供应商','Choose a vendor'));return false}
-  const name=(window.__vds||[]).find(x=>x.id===vd)?.name||v.list[0]?.name||'';
+  const name=(window.__vds||[]).find(x=>x.id===vd)?.name||(v.fixed?v.list[0]?.name:'')||'';
   const btn=$('[data-pp=send]');btn.disabled=true;let ok=0,bad=0;const left=[];
   for(const p of S.picks){
    try{const nid=crypto.randomUUID();await postWork('',{id:nid,kind:'field',name:p.name,model:p.model,qty:p.qty||undefined,source:'upload',file:S.name,vendor:name,companyId:vd.slice(3),photo:p.photo});
@@ -87,7 +86,11 @@ function sendPicks(){
   S.picks=left;tray();btn.disabled=false;
   message(t('เก็บเข้า CATALOG (Vendor '+name+') แล้ว '+ok+' รุ่น'+(bad?' · ไม่สำเร็จ '+bad:''),'已存入 CATALOG（'+name+'）'+ok+' 个型号'+(bad?'，失败 '+bad:''),'Saved '+ok+' models to CATALOG ('+name+')'+(bad?' · '+bad+' failed':'')));
   if(typeof fetchWork==='function')fetchWork('field').then(()=>{if(page==='catalog')render()});
- });
+ };
+ const known=S.co?'vd-'+S.co:(v.fixed?v.cur:'');
+ if(/^vd-/.test(known)){await run({vd:known});return}
+ ask((v.fixed?'<p><b>Vendor:</b> '+esc(v.list[0]?.name||'')+'</p><input type="hidden" name="vd" value="'+esc(v.cur)+'">':'<label>Vendor<select name="vd" required><option value="">'+t('— เลือก Vendor —','— 选择供应商 —','— Select vendor —')+'</option>'+v.list.map(x=>'<option value="'+esc(x.id)+'" '+(x.id===v.cur?'selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select></label>')+
+  '<p class="muted">'+t('เก็บเข้า CATALOG ก่อน แล้วกด “ยืนยันส่ง Vendor” ในหน้า CATALOG เพื่อส่งไป REQUEST','先存入 CATALOG，再在 CATALOG 点“确认发给供应商”发送到询价','Saved to CATALOG first; press “Confirm send to vendor” there to send it to REQUEST')+' · '+S.picks.length+' '+t('รุ่น','个型号','models')+'</p>',run);
 }
 function bindSel(){
  const wrap=$('.pp-wrap'),sel=$('.pp-sel');let st=null;
@@ -105,8 +108,8 @@ window.pdfThumb=async data=>{
   let q=.8,d=cv.toDataURL('image/jpeg',q);while(d.length>280000&&q>.3){q-=.1;d=cv.toDataURL('image/jpeg',q)}
   return d.split(',')[1]}finally{doc.destroy?.()}
 };
-window.openPdfPicker=async(id,name)=>{
- S={id,name,page:1,zoom:1,picks:[],rect:null,crop:false,doc:null};shell();$('.pp-hint').textContent=t('กำลังโหลดไฟล์…','正在加载文件…','Loading file…');
+window.openPdfPicker=async(id,name,co)=>{
+ S={id,name,co:co||'',page:1,zoom:1,picks:[],rect:null,crop:false,doc:null};shell();$('.pp-hint').textContent=t('กำลังโหลดไฟล์…','正在加载文件…','Loading file…');
  try{
   const m=await pdfjs(),res=await fetch('/api/files/get?id='+encodeURIComponent(id));if(!res.ok)throw Error();
   S.doc=await m.getDocument({data:new Uint8Array(await res.arrayBuffer()),wasmUrl:'/vendor/'}).promise;

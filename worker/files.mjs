@@ -17,7 +17,7 @@ async function filesAPI({request,url,db,member,userId,json,trip,owner=false}){
  const fileOf=id=>db.prepare('SELECT f.* FROM stored_file f WHERE f.id=? AND (?=\'ALL\' OR f.trip_id=?)'+scope).bind(id,trip.id,trip.id,...(buyer?[]:[company])).first();
  if(request.method==='GET'&&url.pathname==='/api/files'){
   const {results}=await db.prepare('SELECT f.id,f.name,f.size,f.created,f.author_id,f.company_id,c.name AS company,EXISTS(SELECT 1 FROM stored_chunk k WHERE k.file_id=f.id AND k.n=-1) AS thumb FROM stored_file f LEFT JOIN companies c ON c.id=f.company_id WHERE f.done=1 AND (?=\'ALL\' OR f.trip_id=?)'+scope+' ORDER BY f.created DESC').bind(trip.id,trip.id,...(buyer?[]:[company])).all();
-  return json({files:(results??[]).map(f=>({id:f.id,name:f.name,size:f.size,created:f.created,company:f.company||'',thumb:Boolean(f.thumb),can_delete:all?owner:(buyer||f.author_id===userId)})),max:FILE_MAX,chunk:FILE_CHUNK_RAW});
+  return json({files:(results??[]).map(f=>({id:f.id,name:f.name,size:f.size,created:f.created,company:f.company||'',companyId:f.company_id||'',thumb:Boolean(f.thumb),can_delete:all?owner:(buyer||f.author_id===userId)})),max:FILE_MAX,chunk:FILE_CHUNK_RAW});
  }
  if(request.method==='GET'&&url.pathname==='/api/files/thumb'){
   const f=await fileOf(url.searchParams.get('id')??'');if(!f||!f.done)return json({error:'not_found'},404);
