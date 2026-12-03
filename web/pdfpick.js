@@ -65,10 +65,10 @@ async function sendPicks(){
   if(!confirm(t('เก็บ '+S.picks.length+' รุ่นเข้า CATALOG ของคุณ ? จากนั้นเลือกแล้วกด “ส่งเสนอ Offer” ได้','将 '+S.picks.length+' 个型号存入您的 CATALOG？之后可选择并发送报价','Save '+S.picks.length+' models to your CATALOG? You can then select them and send as offers.')))return;
   const btn=$('[data-pp=send]');btn.disabled=true;let ok=0,bad=0;const left=[];
   (async()=>{
-   for(const p of S.picks){
-    try{await postWork('',{id:crypto.randomUUID(),kind:'field',name:p.name,model:p.model,qty:p.qty||undefined,cny:p.cny||undefined,source:'upload',file:S.name,photo:p.photo});ok++}catch{bad++;left.push(p)}
+   for(const p of [...S.picks]){
+    try{await postWork('',{id:crypto.randomUUID(),kind:'field',name:p.name,model:p.model,qty:p.qty||undefined,cny:p.cny||undefined,source:'upload',file:S.name,photo:p.photo});ok++;if(S){S.picks=S.picks.filter(x=>x!==p);tray()}}catch{bad++;left.push(p)}
    }
-   S.picks=left;tray();btn.disabled=false;
+   if(S){S.picks=S.picks.filter(x=>left.includes(x));tray()}btn.disabled=false;
    message(t('เก็บเข้า CATALOG แล้ว '+ok+' รุ่น'+(bad?' · ไม่สำเร็จ '+bad:''),'已存入 CATALOG '+ok+' 个型号'+(bad?'，失败 '+bad:''),'Saved '+ok+' models to CATALOG'+(bad?' · '+bad+' failed':'')));
    if(typeof fetchWork==='function')fetchWork('field').then(()=>{if(page==='catalog')render()});
   })();
@@ -79,11 +79,11 @@ async function sendPicks(){
   const vd=f.vd;if(!/^vd-/.test(vd||'')){message(t('กรุณาเลือก Vendor','请选择供应商','Choose a vendor'));return false}
   const name=(window.__vds||[]).find(x=>x.id===vd)?.name||(v.fixed?v.list[0]?.name:'')||'';
   const btn=$('[data-pp=send]');btn.disabled=true;let ok=0,bad=0;const left=[];
-  for(const p of S.picks){
+  for(const p of [...S.picks]){
    try{const nid=crypto.randomUUID();await postWork('',{id:nid,kind:'field',name:p.name,model:p.model,qty:p.qty||undefined,source:'upload',file:S.name,vendor:name,companyId:vd.slice(3),photo:p.photo});
-    ok++}catch{bad++;left.push(p)}
+    ok++;if(S){S.picks=S.picks.filter(x=>x!==p);tray()}}catch{bad++;left.push(p)}
   }
-  S.picks=left;tray();btn.disabled=false;
+  if(S){S.picks=S.picks.filter(x=>left.includes(x));tray()}btn.disabled=false;
   message(t('เก็บเข้า CATALOG (Vendor '+name+') แล้ว '+ok+' รุ่น'+(bad?' · ไม่สำเร็จ '+bad:''),'已存入 CATALOG（'+name+'）'+ok+' 个型号'+(bad?'，失败 '+bad:''),'Saved '+ok+' models to CATALOG ('+name+')'+(bad?' · '+bad+' failed':'')));
   if(typeof fetchWork==='function')fetchWork('field').then(()=>{if(page==='catalog')render()});
  };
