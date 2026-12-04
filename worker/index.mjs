@@ -252,7 +252,8 @@ export default {
    return json({error:'not_found'},404);
   }catch(error){
    console.error('Membership request failed',error instanceof Error?error.name:'Error');
-   return json({error:'unavailable',...(owner&&url.pathname.startsWith('/api/work')?{detail:String(error?.message||error).slice(0,200)}:{})},503);
+   const staff=owner||(await membership().catch(()=>null))?.role==='homepro';
+   return json({error:'unavailable',...(staff&&url.pathname.startsWith('/api/work')?{detail:String(error?.message||error).slice(0,200)}:{})},503);
   }
  }
 };
