@@ -135,10 +135,10 @@ window.pdfThumb=async data=>{
 window.openPdfPicker=async(id,name,co,coName)=>{
  S={id,name,co:co||'',coName:coName||'',page:1,zoom:1,picks:[],rect:null,crop:false,doc:null};shell();$('.pp-hint').textContent=t('กำลังโหลดไฟล์…','正在加载文件…','Loading file…');
  try{
-  const m=await pdfjs(),res=await fetch('/api/files/get?id='+encodeURIComponent(id));if(!res.ok)throw Error();
+  const m=await pdfjs(),res=await fetch('/api/files/get?id='+encodeURIComponent(id));if(!res.ok)throw Error('HTTP '+res.status);
   S.doc=await m.getDocument({data:new Uint8Array(await res.arrayBuffer()),wasmUrl:'/vendor/'}).promise;
   bindSel();tray();await draw();
- }catch{$('.pp-hint').textContent=t('เปิดไฟล์ไม่ได้ ลองใหม่อีกครั้ง','无法打开文件，请重试','Could not open the file. Try again.')}
+ }catch(e){$('.pp-hint').textContent=t('เปิดไฟล์ไม่ได้ ลองใหม่อีกครั้ง','无法打开文件，请重试','Could not open the file. Try again.')+' ['+((e&&e.message)||'error')+']'}
 };
 document.addEventListener('click',e=>{
  const b=e.target.closest&&e.target.closest('#pdf-pick [data-pp],#pdf-pick [data-pp-del]');if(!b||!S)return;
