@@ -67,7 +67,8 @@ async function workflowAPI({request,url,db,member,userId,json,owner=false,trip})
   return json({ok:true,fx,fee});
  }
  const now=Date.now(), note=workText(data.note,1000);
- const event=(action,other={})=>({action,note,at:now,role:member.role,...other});
+ let who='';try{const pr=await db.prepare('SELECT first_name,last_name FROM signup_profiles WHERE user_id=?').bind(userId).first();who=([pr?.first_name,pr?.last_name].filter(Boolean).join(' ')||String(member.email||'').split('@')[0]||'').slice(0,60)}catch{}
+ const event=(action,other={})=>({action,note,at:now,role:member.role,...(who?{by:who}:{}),...other});
  if(url.pathname==='/api/work'){
   const {kind}=data, name=workText(data.name), model=workText(data.model), qty=workAmount(data.qty,true),cny=workAmount(data.cny),moq=workAmount(data.moq,true),stock=workAmount(data.stock,true);
   const photo=data.photo||null, due=workDue(data.due);
@@ -116,6 +117,7 @@ async function workflowAPI({request,url,db,member,userId,json,owner=false,trip})
  if(action==='sample'){
   if(!buyer)return json({error:'forbidden'},403);
   if(data.on===true)details.sampleReq=true;else if(data.on===false)delete details.sampleReq;else return json({error:'invalid'},400);
+  details.editedBy=who||undefined;details.editedRole=member.role;details.editedAt=now;
   await db.prepare('UPDATE sourcing_work SET details=?,touched=? WHERE id=?').bind(JSON.stringify(details),now,row.id).run();
   return json({ok:true});
  }
@@ -165,6 +167,7 @@ async function workflowAPI({request,url,db,member,userId,json,owner=false,trip})
   if(details.updBy&&['sale','market','landed','hpCny','hpQty','hpSale','vdCny','vdQty','vdSale','v1Cny','v1Qty','v1Sale','hrCny','hrQty','hrSale','cny','qty'].some(k=>k in data))details.updRole=buyer?'hp':'vd';
   if(data.vdApproved===true&&!((+details.vdCny>0||(row.kind==='request'&&+details.quote?.cny>0))&&(+details.vdQty>0||(row.kind==='request'&&+details.quote?.qty>0))))return json({error:'final_missing'},400);
   if(data.hpApproved===true&&!(+details.vdSale>0||(row.kind==='request'&&+details.sale>0)))return json({error:'sale_missing'},400);
+  details.editedBy=who||undefined;details.editedRole=member.role;details.editedAt=now;
   await db.prepare('UPDATE sourcing_work SET details=?,touched=? WHERE id=?').bind(JSON.stringify(details),now,row.id).run();
   return json({ok:true});
  }

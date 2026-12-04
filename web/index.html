@@ -3051,6 +3051,16 @@ function workCompareCard(rows){
   line(t('เงินลงทุน (¥ × จำนวน)','采购金额（¥ × 数量）','Order cost (¥ × qty)'),r=>cell(r,r.details.cny&&r.details.qty?'¥'+fmt(r.details.cny*r.details.qty):'—'))+
   '</tbody></table><small>'+t('ราคาต่ำสุดไฮไลต์สีเขียว','最低价高亮显示','Lowest price is highlighted.')+'</small></section>';
 }
+function whoLine(row){
+ const h=Array.isArray(row.history)?row.history:[],d=row.details||{};
+ const rl=r=>r==='homepro'?'HomePro':r==='vendor'?'Vendor':(r==='hp'?'HomePro':r==='vd'?'Vendor':'');
+ const first=h[0],last=h[h.length-1];
+ const cr=(first&&first.by)||rl(first&&first.role)||rl(row.author_role);
+ const ed=d.editedBy||rl(d.editedRole)||(last&&last.by)||rl(last&&last.role);
+ const edited=!!(d.editedAt||h.length>1);
+ if(!cr&&!ed)return '';
+ return '<small class="wl-who">'+(cr?t('สร้าง','创建','By')+' '+esc(cr):'')+(edited&&ed?' · '+t('แก้ล่าสุด','最后修改','Edited')+' '+esc(ed):'')+'</small>';
+}
 function workflowItemList(rows,now,opts={}){
  if(!rows.length)return '<section class="card"><p>'+t('ไม่มีรายการในตัวกรองนี้','此筛选条件下没有记录','No items match this filter.')+'</p></section>';
  const headers=['ID / MC',t('รูป','图片','Photo'),t('รุ่นสินค้า','商品型号','Product model'),t('บริษัท','公司','Company'),t('ทุนเสนอ ¥/ชิ้น','报价 ¥/件','Quote ¥/unit'),t('สถานะ','状态','Status')];
@@ -3070,7 +3080,7 @@ function workflowItemList(rows,now,opts={}){
   return '<div class="work-list-entry">'+(opts.ck?opts.ck(row):selectable&&canSel(row)?'<input class="work-select" type="checkbox" data-work-select="'+esc(row.id)+'" aria-label="'+esc(row.reference_number??d.name)+'" '+(selectedWork.has(row.id)?'checked ':'')+(!canSelectWork(row)||workBatchBusy?'disabled':'')+'>':expBox(row.id,'work-select'))+
    '<details class="work-model"><summary class="work-list-line">'+
    '<span class="work-reference">'+esc(row.reference_number??'—')+(workIsBuyer()&&!workDemo?'<input class="work-mc-input" type="text" maxlength="40" list="wl-mc-list" data-mc-id="'+esc(row.id)+'" value="'+esc(d.mc??'')+'" placeholder="MC" aria-label="MC">':(d.mc?'<small class="work-mc-text">MC '+esc(d.mc)+'</small>':''))+'</span>'+'<span class="work-thumb'+(row.has_photo?' has-img':'')+'"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5 12 12l9-4.5M12 12v9"/></svg>'+((row.has_photo||row.has_quote_photo)?'<img src="/api/work/photo?id='+encodeURIComponent(row.id)+(row.has_photo?'':'&type=quote')+'" loading="lazy" alt="" onerror="this.parentNode.classList.remove(\'has-img\');this.remove()">':'')+'</span>'+
-   '<span class="work-model-name" title="'+esc([d.name,d.model].filter(Boolean).join(' · '))+'">'+esc(d.name)+(d.model?' <small>· '+esc(d.model)+'</small>':'')+((isField||((pg==='offer'||pg==='request')&&!opts.as))&&(d.vendor||row.company)?'<small class="work-vendor">'+esc(d.vendor||row.company)+'</small>':'')+'</span>'+
+   '<span class="work-model-name" title="'+esc([d.name,d.model].filter(Boolean).join(' · '))+'">'+(row.has_photo?'<img class="wl-th" loading="lazy" alt="" data-big="'+esc(row.id)+'" src="/api/work/photo?id='+encodeURIComponent(row.id)+'">':'')+esc(d.name)+(d.model?' <small>· '+esc(d.model)+'</small>':'')+((isField||((pg==='offer'||pg==='request')&&!opts.as))&&(d.vendor||row.company)?'<small class="work-vendor">'+esc(d.vendor||row.company)+'</small>':'')+whoLine(row)+'</span>'+
    ('<span class="work-model-company" title="'+esc(row.company??'HomePro')+'">'+esc(row.company??'HomePro')+'</span>')+
    '<span class="work-model-price">'+(q.cny?'¥'+fmt(q.cny):row.kind==='request'&&(d.hpCny||d.cny)?'¥'+fmt(d.hpCny||d.cny):'—')+'</span>'+
       '<span class="work-model-status" data-st="'+(/ดำเนินการ|ยืนยันการสั่ง/.test(status)?'ok':/HomePro อนุมัติ|HomePro ยืนยัน/.test(status)?'hp':/Vendor/.test(status)?'vd':/พิจารณา/.test(status)?'rv':/เกินกำหนด/.test(status)?'late':'')+'">'+'<i class="st-tile">'+esc(status)+'</i>'+(d.sampleReq?'<em class="sample-tag"'+(workIsBuyer()&&!workDemo?' data-sample-id="'+esc(row.id)+'" role="button"':'')+'>'+t('ขอตัวอย่าง','索取样品','Sample requested')+'</em>':'')+'</span><span class="work-model-arrow" aria-hidden="true">›</span></summary>'+
