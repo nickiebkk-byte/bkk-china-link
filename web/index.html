@@ -4889,6 +4889,7 @@ html #trip-bar button.tb-sw,html #trip-bar button.tb-ck,html #trip-bar button.tb
 .wk-desc{margin-top:12px;background:none;box-shadow:none;padding:0}.wk-ta{min-height:120px;border:3px solid #0b0f14;border-radius:18px;resize:vertical}
 @media(max-width:600px){html .work-list-selectable .work-list-entry{grid-template-columns:28px minmax(0,1fr)}html .work-list-entry>input.work-select{width:20px!important;height:20px!important;min-height:0!important;max-width:20px;padding:0!important;align-self:start;margin:16px 0 0 4px!important;border-radius:5px}html .work-model-details{padding:10px 6px}html .wk-card{padding:12px;border-radius:18px;min-width:0;overflow:hidden}html .wk-card>p{font-size:.8rem;line-height:1.5;margin-bottom:10px}html .wk-grid2{gap:8px}html .wk-f,html .wk-gp{padding:8px 10px;border-radius:14px;min-width:0}html .wk-f small,html .wk-gp small{font-size:.64rem;line-height:1.2;letter-spacing:0}html .wk-in{min-height:44px;padding:6px 8px;font-size:16px;border-radius:12px;min-width:0}html .wk-gp b{font-size:1.2rem}html .wk-gp i{font-size:.7rem;line-height:1.25;font-weight:700}html .wk-dims{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}html .wk-x{display:none}html .wk-ta{min-height:96px;border-width:2px;border-radius:14px}}
 .oc-fold>.oc-fh{cursor:pointer;position:relative;user-select:none;-webkit-tap-highlight-color:transparent}.oc-fold>.oc-fh::after{content:"";display:inline-block;width:.55em;height:.55em;margin-left:.6em;border-right:.2em solid currentColor;border-bottom:.2em solid currentColor;transform:translateY(-.12em) rotate(45deg);transition:transform .2s}.oc-fold.open>.oc-fh::after{transform:translateY(.05em) rotate(-135deg)}.oc-fold>.oc-fh{margin-bottom:0!important}.oc-fold.open>.oc-fh{margin-bottom:12px!important}.oc-fold:not(.open)>.oc-body{display:none}
+html #trip-gate .tg-tiles.tg-go{grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:12px}html #trip-gate .tg-go .tg-tile{display:flex;align-items:center;gap:10px;text-align:left;min-width:0}html #trip-gate .tg-go .tg-pic{width:44px;height:44px;flex:none}html #trip-gate .tg-go .tg-tile .nbadge{position:absolute;top:8px;right:10px;margin:0}html #trip-gate .tg-go .tg-tile small{display:block;font-size:.7rem;line-height:1.2}
 html,body{overflow-x:hidden;max-width:100%;overscroll-behavior-x:none}body{touch-action:pan-y pinch-zoom}
 @media(min-width:1100px){html,body{overflow-x:clip!important}html #trip-bar{position:sticky!important;top:0!important;z-index:29!important}}
 @media(max-width:1099px){html .wl-r2 input,html .wl-pair input,html .wm input,html .wm select{font-size:16px!important}}
@@ -4991,10 +4992,20 @@ html #trip-gate .tg-for-ico{width:44px!important}
   return '<section class="tg-panel"><h2>'+tx('จัดการ PI — เลือก Vendor','管理 PI — 选择供应商','Manage PI — pick a vendor')+'</h2>'+
    (ok.length?ok.map(x=>'<div class="tg-pirow"><span>'+esc(tname(x))+(x.status==='closed'?' <small>'+tx('ปิดแล้ว','已关闭','Closed')+'</small>':'')+'</span><button class="primary" data-trip-pi="'+esc(x.id)+'">'+tx('เปิดรายการ PI','打开 PI 列表','Open PI list')+'</button></div>').join(''):'<p>'+tx('ยังไม่มี Vendor','暂无供应商','No vendor yet')+'</p>')+'</section>';
  }
+ const gp={offer:0,request:0};
+ const gbadge=n=>n>0?'<b class="nbadge" aria-label="'+n+'">'+(n>99?'99+':n)+'</b>':'';
+ const gnav=()=>'<div class="tg-tiles tg-go">'+[['offer','OFFER',tx('จาก VENDOR','来自供应商','from VENDOR'),'nav10-offer',''],['request','REQUEST',tx('จาก HOMEPRO','来自 HOMEPRO','from HOMEPRO'),'nav10-request',' y']].map(([k,h,sub,im,c])=>'<button type="button" class="tg-tile'+c+'" data-trip-go="'+k+'" style="position:relative"><img class="tg-pic" src="/login-assets/'+im+'.webp?v=10" alt=""><span><b class="tg-vh">'+h+'</b><small>'+sub+'</small></span>'+gbadge(gp[k])+'</button>').join('')+'</div>';
+ async function loadGatePend(){
+  const m=accountState?.member||{},buyer=isOwner()||m.role==='homepro',me=m.role==='homepro'?'hp':'vd';
+  const hdr=buyer?{'X-Trip':'ALL'}:(m.company_id?{'X-Trip':'vd-'+m.company_id}:{});
+  for(const k of ['offer','request']){
+   try{const r=await fetch('/api/work?kind='+k,{cache:'no-store',headers:hdr});if(r.ok){const d=await r.json();gp[k]=(d.items||[]).filter(x=>!x.details?.cardOnly&&pendWho(x)===me).length}}catch{}
+  }
+ }
  function drawGate(){
   const name=accountState?.member?.first_name||'';
   gate.innerHTML='<div class="tg-bar"><img class="tg-wm" src="/login-assets/wordmark.webp?v=3" alt="BKK CHINA LINK">'+'<div class="tg-lang" role="group" aria-label="Language">'+[['th','ไทย'],['zh','中文'],['en','EN']].map(([k,l])=>'<button type="button" data-trip-lang="'+k+'" class="'+(language===k?'on':'')+'">'+l+'</button>').join('')+'</div>'+'<button class="tg-back tg-back-ico" data-trip-home aria-label="'+tx('กลับหน้าเข้าสู่ระบบ','返回登录页','Back to login')+'"><img src="/login-assets/trip-home.webp?v=2" alt=""></button>'+'</div><div class="tg-wrap"><div class="tg-head"><div><p class="tg-hi">'+tx('สวัสดี ','你好 ','Hi ')+esc(name)+' 👋</p><h1>'+tx('เลือก VENDOR','选择供应商','Select a vendor')+'</h1></div></div>'+
-   '<div class="tg-tiles one"><button class="tg-tile pi'+(panel==='pi'?' on':'')+'" data-trip-panel="pi"><img class="tg-pic" src="/login-assets/icon-pi.webp?v=color" alt=""><span><b class="tg-vh">'+tx('จัดการ PI','管理 PI','Manage PI')+'</b><small>'+tx('จัดการ PI · ยังไม่เสร็จ / เสร็จแล้ว','管理 PI · 未完成 / 已完成','Manage PI · open / completed')+'</small></span></button></div>'+
+   gnav()+'<div class="tg-tiles one"><button class="tg-tile pi'+(panel==='pi'?' on':'')+'" data-trip-panel="pi"><img class="tg-pic" src="/login-assets/icon-pi.webp?v=color" alt=""><span><b class="tg-vh">'+tx('จัดการ PI','管理 PI','Manage PI')+'</b><small>'+tx('จัดการ PI · ยังไม่เสร็จ / เสร็จแล้ว','管理 PI · 未完成 / 已完成','Manage PI · open / completed')+'</small></span></button></div>'+
    (panel==='pi'?piPanel():'')+
    (isOwner()||accountState?.member?.role==='homepro'?'<div class="vd-add tg-vd-add"><input name="vd-new" maxlength="150" placeholder="'+tx('พิมพ์ชื่อ Vendor ใหม่','输入新供应商名称','Type a new vendor name')+'"><button type="button" data-vd-add>'+UI(3,2)+' '+tx('เพิ่ม Vendor','新增供应商','Add vendor')+'</button></div>':'')+'<div class="tg-sec"><h2>VENDOR ('+trips.filter(x=>!x.all).length+')</h2>'+(isOwner()&&trips.some(x=>!x.all)?'<span class="tg-vd-tools"><button type="button" data-vd-pick>'+(vdPick?tx('ยกเลิกเลือก','取消选择','Cancel'):tx('เลือกหลายรายการ','多选','Select'))+'</button>'+(vdPick?'<button type="button" data-vd-all>'+tx('เลือกทั้งหมด','全选','All')+'</button><button type="button" class="danger" data-vd-delsel '+(vdSel.size?'':'disabled')+'>'+UI(3,1)+' '+tx('ลบที่เลือก','删除所选','Delete')+' ('+vdSel.size+')</button>':'')+'</span>':'')+'</div>'+
    (trips.length?'<div class="tg-grid tg-vdgrid">'+trips.map(card).join('')+'</div>':'<div class="tg-empty">'+tx('ยังไม่มี Vendor','暂无供应商','No vendors yet')+'</div>')+
@@ -5005,11 +5016,12 @@ html #trip-gate .tg-for-ico{width:44px!important}
   gate.classList.add('on');document.body.style.overflow='hidden';document.documentElement.style.overflow='hidden';
   await loadTrips();
     drawGate();
+  loadGatePend().then(()=>{if(gate.classList.contains('on'))drawGate()});
  }
  function closeGate(){gate.classList.remove('on');document.body.style.overflow='';document.documentElement.style.overflow='';manageId=null;panel=null;setTimeout(()=>window.ysRatesCheck?.(),0)}
  const picked=()=>{try{return sessionStorage.getItem('ys-trip-picked')==='1'}catch{return true}};
  window.__enterVd=id=>{tripId=id;try{localStorage.setItem('china-trip',id);sessionStorage.setItem('ys-trip-picked','1')}catch{}setCookie();location.reload()};
- (()=>{let k=0;const iv=setInterval(()=>{k++;if(k>60)clearInterval(iv);try{if(sessionStorage.getItem('china-after')==='catalog'&&accountState?.member?.status==='approved'&&!document.getElementById('trip-gate')?.classList.contains('on')){clearInterval(iv);sessionStorage.removeItem('china-after');page='catalog';catSel.clear();fetchWork('field').then(()=>{render();loadPdfFiles()})}}catch{}},400)})();
+ (()=>{let k=0;const iv=setInterval(()=>{k++;if(k>60)clearInterval(iv);try{if(['catalog','offer','request'].includes(sessionStorage.getItem('china-after'))&&accountState?.member?.status==='approved'&&!document.getElementById('trip-gate')?.classList.contains('on')){clearInterval(iv);const af=sessionStorage.getItem('china-after');sessionStorage.removeItem('china-after');if(af==='catalog'){page='catalog';catSel.clear();fetchWork('field').then(()=>{render();loadPdfFiles()})}else{page=af;fetchWork(af).then(()=>render())}}}catch{}},400)})();
  function choose(id){
   const sel=trips.find(x=>x.id===id);if(!sel)return;
   try{sessionStorage.setItem('ys-trip-picked','1')}catch{}
@@ -5025,6 +5037,12 @@ html #trip-gate .tg-for-ico{width:44px!important}
    if(b.matches('[data-trip-switch]')){openGate();return}
    if(b.matches('[data-trip-close]')){closeGate();return}
    if(b.matches('[data-trip-home]')){b.disabled=true;try{sessionStorage.removeItem('ys-trip-picked')}catch{}try{Object.keys(sessionStorage).filter(k=>k.startsWith('ys-fx-confirmed')).forEach(k=>sessionStorage.removeItem(k))}catch{}try{await nativeFetch('/api/auth/logout',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})}catch{}location.reload();return}
+   if(b.hasAttribute('data-trip-go')){
+    const m=accountState?.member||{},id=(isOwner()||m.role==='homepro')?'ALL':(m.company_id?'vd-'+m.company_id:'');
+    if(!id)return;
+    try{sessionStorage.setItem('china-after',b.dataset.tripGo)}catch{}
+    window.__enterVd(id);return;
+   }
    if(b.hasAttribute('data-vd-menu')){e.stopPropagation();vdMenu=vdMenu===b.dataset.vdMenu?'':b.dataset.vdMenu;drawGate();return}
    if(b.hasAttribute('data-vd-edit')){e.stopPropagation();const x=trips.find(v=>v.id===b.dataset.vdEdit);if(!x)return;vdMenu='';vdEdit={id:x.id,name:x.name};LG.icons=viList(x.icons).map(Number);drawGate();return}
    if(b.hasAttribute('data-vd-edit-cancel')){vdEdit=null;drawGate();return}
