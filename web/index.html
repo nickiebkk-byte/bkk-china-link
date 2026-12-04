@@ -2609,7 +2609,7 @@ const workPhoto=required=>'<label>'+t('รูปสินค้า / รูป�
 const vdMulti=(st)=>'<details class="vd-macc" style="'+st+'"><summary><span>Vendor · '+t('เลือกได้หลายเจ้า','可多选','select one or more')+'</span><em class="vd-mn">'+t('ยังไม่ได้เลือก','未选择','None selected')+'</em><i></i></summary><fieldset class="vd-multi" style="border:0;padding:0;margin:0">'+workCompanies.map(c=>'<label style="display:flex;align-items:center;gap:10px;padding:8px 10px;margin:4px 0;background:#fff;border-radius:12px;color:#0b0f14"><input type="checkbox" name="companyId" value="'+esc(c.id)+'" style="width:22px;height:22px;flex:none"><span>'+esc(c.name)+'</span></label>').join('')+'</fieldset></details>';
 const vendorChecks=()=>vdMulti('grid-column:1/-1');
 function requestCreate(){
- const tile=(n,title,body,cls='')=>'<section class="card oc-tile '+cls+'" data-step="'+n+'"><h2>'+title+'</h2>'+body+'</section>';
+ const tile=(n,title,body,cls='')=>'<section class="card oc-tile oc-fold '+cls+'" data-step="'+n+'"><h2 class="oc-fh" role="button" tabindex="0" aria-expanded="false">'+title+'</h2><div class="oc-body">'+body+'</div></section>';
  const vendorBox=vendorChecks();
  const due=input('due',t('วันครบกำหนด','截止日期','Due date'),'','date','required');
  const photo='<div class="oc-photo"><div class="work-actions"><label class="ib" aria-label="'+t('ถ่ายภาพ','拍照','Take photo')+'"><img src="/login-assets/btn-camera.webp?v=5" alt=""><input class="oc-in" type="file" accept="image/*" capture="environment" hidden></label><label class="ib" aria-label="'+t('เลือกภาพถ่ายจากเครื่อง','从相册选择','Choose from gallery')+'"><img src="/login-assets/btn-photo.webp?v=5" alt=""><input class="oc-in" type="file" accept="image/*" hidden></label></div><img class="oc-prev" alt="" hidden></div><input name="photo" type="file" accept="image/*" hidden>';
@@ -2634,7 +2634,7 @@ function offerCreate(buyer){
  const fobV=input('cny','FOB','','number','required min="0.01" step="any"');
  const landed='<label>LANDED<input class="oc-landed" type="text" readonly tabindex="-1" placeholder="'+ph+'"></label>';
  const price=buyer?'<div class="fields oc-fields oc-row3">'+fobV+landed+moq+'</div>':'<div class="fields oc-fields">'+fobV+moq+'</div>';
- const tile=(n,title,body,cls='')=>'<section class="card oc-tile '+cls+'" data-step="'+n+'"><h2>'+title+'</h2>'+body+'</section>';
+ const tile=(n,title,body,cls='')=>'<section class="card oc-tile oc-fold '+cls+'" data-step="'+n+'"><h2 class="oc-fh" role="button" tabindex="0" aria-expanded="false">'+title+'</h2><div class="oc-body">'+body+'</div></section>';
  return '<form data-work-create="offer" class="oc-form">'+
   tile(1,t('เลือก Vendor ที่นำเสนอสินค้า','选择供应商','Vendor presenting the product'),'<div class="fields oc-fields oc-row2">'+vendorBox+due+'</div>','tile-y')+
   tile(2,t('ใส่รูปภาพ','添加图片','Add photo'),'<div class="oc-photo"><div class="work-actions"><label class="ib" aria-label="'+t('ถ่ายภาพ','拍照','Take photo')+'"><img src="/login-assets/btn-camera.webp?v=5" alt=""><input class="oc-in" type="file" accept="image/*" capture="environment" hidden></label><label class="ib" aria-label="'+t('เลือกภาพถ่ายจากเครื่อง','从相册选择','Choose from gallery')+'"><img src="/login-assets/btn-photo.webp?v=5" alt=""><input class="oc-in" type="file" accept="image/*" hidden></label></div><img class="oc-prev" alt="" hidden></div><input name="photo" type="file" accept="image/*" hidden>')+
@@ -2823,6 +2823,13 @@ async function storePdf(file){
 }
 document.addEventListener('change',e=>{if(e.target.id==='pdfStore'){const f=e.target.files?.[0];e.target.value='';storePdf(f)}});
 document.addEventListener('pointerdown',e=>{const b=e.target.closest&&e.target.closest('.pdf-acts .pdf-pick,.pdf-acts .pdf-open');if(b)b.classList.add('on')});
+document.addEventListener('click',e=>{
+ const h=e.target.closest&&e.target.closest('.oc-fold>.oc-fh');
+ if(h){const sec=h.parentElement;sec.classList.toggle('open');h.setAttribute('aria-expanded',sec.classList.contains('open'));return}
+ const sb=e.target.closest&&e.target.closest('.oc-submit');
+ if(sb){const f=sb.closest('form');if(f)f.querySelectorAll('.oc-fold:not(.open)').forEach(sec=>{if(sec.querySelector(':invalid')){sec.classList.add('open');sec.firstElementChild?.setAttribute('aria-expanded','true')}})}
+},true);
+document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('.oc-fold>.oc-fh')){e.preventDefault();e.target.click()}});
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-pdf-pick]');if(b&&window.openPdfPicker)window.openPdfPicker(b.dataset.pdfPick,b.dataset.pdfName,b.dataset.pdfCo,b.dataset.pdfCn)});
 document.addEventListener('change',e=>{const c=e.target;if(c.name!=='companyId'||c.type!=='checkbox')return;const d=c.closest('.vd-macc');if(!d)return;const n=d.querySelectorAll('input[name=companyId]:checked').length;d.querySelector('.vd-mn').textContent=n?(n+' '+(language==='en'?'selected':language==='zh'?'已选':'เจ้าที่เลือก')):(language==='en'?'None selected':language==='zh'?'未选择':'ยังไม่ได้เลือก');d.classList.toggle('has',n>0)});
 document.addEventListener('change',e=>{const c=e.target;if(c.dataset&&c.dataset.pdfSel!==undefined){c.checked?pdfSel.add(c.dataset.pdfSel):pdfSel.delete(c.dataset.pdfSel);pdfSelUi()}else if(c.dataset&&c.dataset.pdfAll!==undefined){pdfFiles.filter(f=>f.can_delete).forEach(f=>c.checked?pdfSel.add(f.id):pdfSel.delete(f.id));document.querySelectorAll('[data-pdf-sel]').forEach(x=>x.checked=pdfSel.has(x.dataset.pdfSel));pdfSelUi()}});
@@ -4881,6 +4888,7 @@ html #trip-bar button.tb-sw,html #trip-bar button.tb-ck,html #trip-bar button.tb
 .wk-dims{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:end}.wk-x{padding-bottom:22px;color:#52617a;font-size:.8rem}
 .wk-desc{margin-top:12px;background:none;box-shadow:none;padding:0}.wk-ta{min-height:120px;border:3px solid #0b0f14;border-radius:18px;resize:vertical}
 @media(max-width:600px){html .work-list-selectable .work-list-entry{grid-template-columns:28px minmax(0,1fr)}html .work-list-entry>input.work-select{width:20px!important;height:20px!important;min-height:0!important;max-width:20px;padding:0!important;align-self:start;margin:16px 0 0 4px!important;border-radius:5px}html .work-model-details{padding:10px 6px}html .wk-card{padding:12px;border-radius:18px;min-width:0;overflow:hidden}html .wk-card>p{font-size:.8rem;line-height:1.5;margin-bottom:10px}html .wk-grid2{gap:8px}html .wk-f,html .wk-gp{padding:8px 10px;border-radius:14px;min-width:0}html .wk-f small,html .wk-gp small{font-size:.64rem;line-height:1.2;letter-spacing:0}html .wk-in{min-height:44px;padding:6px 8px;font-size:16px;border-radius:12px;min-width:0}html .wk-gp b{font-size:1.2rem}html .wk-gp i{font-size:.7rem;line-height:1.25;font-weight:700}html .wk-dims{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}html .wk-x{display:none}html .wk-ta{min-height:96px;border-width:2px;border-radius:14px}}
+.oc-fold>.oc-fh{cursor:pointer;position:relative;user-select:none;-webkit-tap-highlight-color:transparent}.oc-fold>.oc-fh::after{content:"";display:inline-block;width:.55em;height:.55em;margin-left:.6em;border-right:.2em solid currentColor;border-bottom:.2em solid currentColor;transform:translateY(-.12em) rotate(45deg);transition:transform .2s}.oc-fold.open>.oc-fh::after{transform:translateY(.05em) rotate(-135deg)}.oc-fold>.oc-fh{margin-bottom:0!important}.oc-fold.open>.oc-fh{margin-bottom:12px!important}.oc-fold:not(.open)>.oc-body{display:none}
 html,body{overflow-x:hidden;max-width:100%;overscroll-behavior-x:none}body{touch-action:pan-y pinch-zoom}
 @media(min-width:1100px){html,body{overflow-x:clip!important}html #trip-bar{position:sticky!important;top:0!important;z-index:29!important}}
 @media(max-width:1099px){html .wl-r2 input,html .wl-pair input,html .wm input,html .wm select{font-size:16px!important}}
