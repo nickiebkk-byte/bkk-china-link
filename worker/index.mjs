@@ -102,7 +102,7 @@ export default {
     if(request.method!=='GET'&&trip.status==='closed'&&!owner)return json({error:'trip_closed'},403);
    }
    if(url.pathname==='/api/chat'||url.pathname.startsWith('/api/chat/'))return await chatAPI({request,url,db,member,userId,email,json,owner,trip});
-   if(url.pathname==='/api/files'||url.pathname.startsWith('/api/files/'))return await filesAPI({request,url,db,member,userId,json,trip,owner});
+   if(url.pathname==='/api/files'||url.pathname.startsWith('/api/files/'))return await filesAPI({request,url,db,member,userId,json,trip,owner,bucket:env.FILES});
    if(url.pathname.startsWith('/api/pi/'))return await piAPI({request,url,db,member,userId,json,owner,trip});
    if(url.pathname.startsWith('/api/wishlist'))return await wishAPI({request,url,db,member,json,trip});
    if(url.pathname==='/api/kl')return await klAPI({request,url,db,member,json,trip});

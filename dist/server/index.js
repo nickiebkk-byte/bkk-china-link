@@ -1333,7 +1333,7 @@ async function chatAPI({request,url,db,member,userId,email,json,owner,trip}){
  return json({error:'not_found'},404);
 }
 
-// Stored PDF files (catalogs, quotations…). Large files are split into base64 chunks kept in D1 so no extra Cloudflare setup is needed.
+// Stored PDF files (catalogs, quotations…). Large files are split into chunks. With an R2 bucket bound as FILES the bytes live in R2 and D1 keeps only tiny marker rows (data=''); without it the base64 chunks stay in D1 (older files always read from D1).
 const FILE_MAX=25*1024*1024, FILE_CHUNK_RAW=700*1024, FILE_CHUNK_B64=Math.ceil(FILE_CHUNK_RAW/3)*4+8;
 let filesReady=false;
 async function ensureFiles(db){
@@ -1343,10 +1343,15 @@ async function ensureFiles(db){
  await db.prepare('CREATE TABLE IF NOT EXISTS stored_chunk (file_id TEXT NOT NULL, n INTEGER NOT NULL, data TEXT NOT NULL, PRIMARY KEY (file_id,n))').run();
  filesReady=true;
 }
-async function filesAPI({request,url,db,member,userId,json,trip,owner=false}){
+async function filesAPI({request,url,db,member,userId,json,trip,owner=false,bucket=null}){
  if(member?.status!=='approved')return json({error:'forbidden'},403);
  await ensureFiles(db);
  const buyer=member.role==='homepro',company=member.company_id;
+ const bytesOf=b64=>Uint8Array.from(atob(b64),c=>c.charCodeAt(0));
+ const rkey=(id,n)=>'f/'+id+'/'+(n<0?'t':n);
+ // read one chunk/thumb as bytes (R2 when the marker row is empty, else base64 from D1)
+ const readChunk=async(id,n)=>{const row=await db.prepare('SELECT data FROM stored_chunk WHERE file_id=? AND n=?').bind(id,n).first();if(!row)return null;if(row.data!=='')return bytesOf(row.data);if(!bucket)return null;const o=await bucket.get(rkey(id,n));return o?new Uint8Array(await o.arrayBuffer()):null};
+ const writeChunk=async(id,n,b64)=>{if(bucket){await bucket.put(rkey(id,n),bytesOf(b64));await db.prepare("INSERT OR REPLACE INTO stored_chunk (file_id,n,data) VALUES (?,?,'')").bind(id,n).run()}else await db.prepare('INSERT OR REPLACE INTO stored_chunk (file_id,n,data) VALUES (?,?,?)').bind(id,n,b64).run()};
  const all=trip.id==='ALL';
  const scope=(buyer?'':' AND f.company_id=?');
  const fileOf=id=>db.prepare('SELECT f.* FROM stored_file f WHERE f.id=? AND (?=\'ALL\' OR f.trip_id=?)'+scope).bind(id,trip.id,trip.id,...(buyer?[]:[company])).first();
@@ -1356,8 +1361,8 @@ async function filesAPI({request,url,db,member,userId,json,trip,owner=false}){
  }
  if(request.method==='GET'&&url.pathname==='/api/files/thumb'){
   const f=await fileOf(url.searchParams.get('id')??'');if(!f||!f.done)return json({error:'not_found'},404);
-  const row=await db.prepare('SELECT data FROM stored_chunk WHERE file_id=? AND n=-1').bind(f.id).first();if(!row)return json({error:'not_found'},404);
-  return new Response(Uint8Array.from(atob(row.data),c=>c.charCodeAt(0)),{headers:{'Content-Type':'image/jpeg','Cache-Control':'private, max-age=86400','X-Content-Type-Options':'nosniff'}});
+  const tb=await readChunk(f.id,-1);if(!tb)return json({error:'not_found'},404)
+  return new Response(tb,{headers:{'Content-Type':'image/jpeg','Cache-Control':'private, max-age=86400','X-Content-Type-Options':'nosniff'}});
  }
  if(request.method==='GET'&&url.pathname==='/api/files/get'){
   const f=await fileOf(url.searchParams.get('id')??'');
@@ -1365,9 +1370,9 @@ async function filesAPI({request,url,db,member,userId,json,trip,owner=false}){
   let n=0;
   const stream=new ReadableStream({async pull(ctrl){
    if(n>=f.chunks){ctrl.close();return}
-   const row=await db.prepare('SELECT data FROM stored_chunk WHERE file_id=? AND n=?').bind(f.id,n++).first();
-   if(!row){ctrl.error(new Error('missing'));return}
-   ctrl.enqueue(Uint8Array.from(atob(row.data),c=>c.charCodeAt(0)));
+   const bytes=await readChunk(f.id,n++);
+   if(!bytes){ctrl.error(new Error('missing'));return}
+   ctrl.enqueue(bytes);
   }});
   const safe=encodeURIComponent(f.name.replace(/[\r\n"]/g,''));
   return new Response(stream,{headers:{'Content-Type':'application/pdf','Content-Length':String(f.size),'Content-Disposition':"inline; filename*=UTF-8''"+safe,'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}});
@@ -1393,14 +1398,14 @@ async function filesAPI({request,url,db,member,userId,json,trip,owner=false}){
   const f=await own(data.id);if(!f||f.done)return json({error:'not_found'},404);
   const n=data.n;if(!Number.isInteger(n)||n<0||n>=f.chunks||typeof data.data!=='string'||!/^[A-Za-z0-9+/]+={0,2}$/.test(data.data))return json({error:'invalid'},400);
   if(n===0&&!atob(data.data.slice(0,16)).startsWith('%PDF')){await db.prepare('DELETE FROM stored_file WHERE id=?').bind(f.id).run();return json({error:'not_pdf'},400)}
-  await db.prepare('INSERT OR REPLACE INTO stored_chunk (file_id,n,data) VALUES (?,?,?)').bind(f.id,n,data.data).run();
+  await writeChunk(f.id,n,data.data);
   return json({ok:true});
  }
  if(url.pathname==='/api/files/thumb'){
   const f=await fileOf(data.id);if(!f||!f.done&&f.author_id!==userId)return json({error:'not_found'},404);
   if(!(buyer||f.author_id===userId))return json({error:'forbidden'},403);
   if(typeof data.data!=='string'||data.data.length>400000||!/^[A-Za-z0-9+/]+={0,2}$/.test(data.data)||!atob(data.data.slice(0,8)).startsWith('\xff\xd8'))return json({error:'invalid'},400);
-  await db.prepare('INSERT OR REPLACE INTO stored_chunk (file_id,n,data) VALUES (?,-1,?)').bind(f.id,data.data).run();
+  await writeChunk(f.id,-1,data.data);
   return json({ok:true});
  }
  if(url.pathname==='/api/files/finish'){
@@ -1413,6 +1418,7 @@ async function filesAPI({request,url,db,member,userId,json,trip,owner=false}){
  if(url.pathname==='/api/files/delete'){
   const f=await db.prepare('SELECT * FROM stored_file WHERE id=? AND trip_id=?').bind(data.id??'',trip.id).first();
   if(!f||!(buyer||f.author_id===userId))return json({error:f?'forbidden':'not_found'},f?403:404);
+  if(bucket){try{const keys=[rkey(f.id,-1)];for(let i=0;i<f.chunks;i++)keys.push(rkey(f.id,i));await bucket.delete(keys)}catch{}}
   await db.batch([db.prepare('DELETE FROM stored_chunk WHERE file_id=?').bind(f.id),db.prepare('DELETE FROM stored_file WHERE id=?').bind(f.id)]);
   return json({ok:true});
  }
@@ -1610,7 +1616,7 @@ export default {
     if(request.method!=='GET'&&trip.status==='closed'&&!owner)return json({error:'trip_closed'},403);
    }
    if(url.pathname==='/api/chat'||url.pathname.startsWith('/api/chat/'))return await chatAPI({request,url,db,member,userId,email,json,owner,trip});
-   if(url.pathname==='/api/files'||url.pathname.startsWith('/api/files/'))return await filesAPI({request,url,db,member,userId,json,trip,owner});
+   if(url.pathname==='/api/files'||url.pathname.startsWith('/api/files/'))return await filesAPI({request,url,db,member,userId,json,trip,owner,bucket:env.FILES});
    if(url.pathname.startsWith('/api/pi/'))return await piAPI({request,url,db,member,userId,json,owner,trip});
    if(url.pathname.startsWith('/api/wishlist'))return await wishAPI({request,url,db,member,json,trip});
    if(url.pathname==='/api/kl')return await klAPI({request,url,db,member,json,trip});
