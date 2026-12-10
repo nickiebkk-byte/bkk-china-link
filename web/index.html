@@ -5015,7 +5015,7 @@ html #trip-gate .tg-for-ico{width:44px!important}
  }
  function drawGate(){
   const name=accountState?.member?.first_name||'';
-  gate.innerHTML='<div class="tg-bar"><img class="tg-wm" src="/login-assets/wordmark.webp?v=3" alt="BKK CHINA LINK">'+'<div class="tg-lang" role="group" aria-label="Language">'+[['th','ไทย'],['zh','中文'],['en','EN']].map(([k,l])=>'<button type="button" data-trip-lang="'+k+'" class="'+(language===k?'on':'')+'">'+l+'</button>').join('')+'</div>'+'<button class="tg-back tg-back-ico" data-trip-home aria-label="'+tx('กลับหน้าเข้าสู่ระบบ','返回登录页','Back to login')+'"><img src="/login-assets/trip-home.webp?v=2" alt=""></button>'+'</div><div class="tg-wrap"><div class="tg-head"><div><p class="tg-hi">'+tx('สวัสดี ','你好 ','Hi ')+esc(name)+' 👋</p><h1>'+tx('เลือก VENDOR','选择供应商','Select a vendor')+'</h1></div></div>'+
+  gate.innerHTML='<div class="tg-bar"><img class="tg-wm" src="/login-assets/wordmark.webp?v=3" alt="BKK CHINA LINK">'+'<div class="tg-lang" role="group" aria-label="Language">'+[['th','ไทย'],['zh','中文'],['en','EN']].map(([k,l])=>'<button type="button" data-trip-lang="'+k+'" class="'+(language===k?'on':'')+'">'+l+'</button>').join('')+'</div>'+'<button class="tg-back tg-back-ico" data-trip-home aria-label="WORKSPACE" title="WORKSPACE"><img src="/login-assets/workspace.webp?v=1" alt=""></button>'+'</div><div class="tg-wrap"><div class="tg-head"><div><p class="tg-hi">'+tx('สวัสดี ','你好 ','Hi ')+esc(name)+' 👋</p><h1>'+tx('เลือก VENDOR','选择供应商','Select a vendor')+'</h1></div></div>'+
    gnav()+'<div class="tg-tiles one"><button class="tg-tile pi" data-pi="1"><img class="tg-pic" src="/login-assets/icon-sku.webp?v=1" alt=""><span><b class="tg-vh">SKU LINK</b><small>'+tx('ระบบจัดการ SKU และ PI','SKU 与 PI 管理系统','SKU & PI management')+'</small></span></button></div>'+
    (panel==='pi'?piPanel():'')+
    (isOwner()||accountState?.member?.role==='homepro'?'<div class="vd-add tg-vd-add"><input name="vd-new" maxlength="150" placeholder="'+tx('พิมพ์ชื่อ Vendor ใหม่','输入新供应商名称','Type a new vendor name')+'"><button type="button" data-vd-add>'+UI(3,2)+' '+tx('เพิ่ม Vendor','新增供应商','Add vendor')+'</button></div>':'')+'<div class="tg-sec"><h2>VENDOR ('+trips.filter(x=>!x.all).length+')</h2>'+(isOwner()&&trips.some(x=>!x.all)?'<span class="tg-vd-tools"><button type="button" data-vd-pick>'+(vdPick?tx('ยกเลิกเลือก','取消选择','Cancel'):tx('เลือกหลายรายการ','多选','Select'))+'</button>'+(vdPick?'<button type="button" data-vd-all>'+tx('เลือกทั้งหมด','全选','All')+'</button><button type="button" class="danger" data-vd-delsel '+(vdSel.size?'':'disabled')+'>'+UI(3,1)+' '+tx('ลบที่เลือก','删除所选','Delete')+' ('+vdSel.size+')</button>':'')+'</span>':'')+'</div>'+
@@ -5047,7 +5047,7 @@ html #trip-gate .tg-for-ico{width:44px!important}
   if(b){
    if(b.matches('[data-trip-switch]')){openGate();return}
    if(b.matches('[data-trip-close]')){closeGate();return}
-   if(b.matches('[data-trip-home]')){b.disabled=true;try{sessionStorage.removeItem('ys-trip-picked')}catch{}try{Object.keys(sessionStorage).filter(k=>k.startsWith('ys-fx-confirmed')).forEach(k=>sessionStorage.removeItem(k))}catch{}try{await nativeFetch('/api/auth/logout',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})}catch{}location.reload();return}
+   if(b.matches('[data-trip-home]')){location.href='https://bkk-yiwu-link.nickiebkk.workers.dev/?landing=1';return}
    if(b.hasAttribute('data-trip-go')){
     const m=accountState?.member||{},id=(isOwner()||m.role==='homepro')?'ALL':(m.company_id?'vd-'+m.company_id:'');
     if(!id)return;
