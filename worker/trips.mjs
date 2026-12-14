@@ -2,7 +2,8 @@
 // per-workspace table (work, FX/fee, wishlist, chat, PI, KL) keeps using trip_id. No keys, no members.
 // HomePro (and owner) may enter any Vendor or the read-only 'ALL' view; a Vendor may enter only its own company.
 const vdId=cid=>'vd-'+cid;
-let iconsCol=false;
+let iconsCol=false,curCol=false;
+async function ensureCur(db){if(curCol)return;try{await db.prepare("ALTER TABLE trips ADD COLUMN cur TEXT NOT NULL DEFAULT 'CNY'").run()}catch{}curCol=true}
 async function ensureVendorTrips(db){
  const now=Date.now();
  if(!iconsCol){try{await db.prepare('ALTER TABLE companies ADD COLUMN icons TEXT').run()}catch{}iconsCol=true}
@@ -26,6 +27,18 @@ async function resolveTrip({request,db,member,owner,env}){
 async function tripsAPI({request,url,db,member,json,owner}){
  if(member?.status!=='approved')return json({error:'forbidden'},403);
  const buyer=owner||member.role==='homepro';
+ if(request.method==='POST'&&url.pathname==='/api/trips/vendor/rates'){
+  if(!buyer)return json({error:'forbidden'},403);
+  if(request.headers.get('Origin')!==url.origin||!request.headers.get('Content-Type')?.startsWith('application/json'))return json({error:'forbidden'},403);
+  const d=await request.json().catch(()=>null);
+  const id=typeof d?.id==='string'&&/^vd-[A-Za-z0-9-]{1,64}$/.test(d.id)?d.id:'';
+  const fx=d?.fx,fee=d?.fee,cur=d?.cur==='USD'?'USD':d?.cur==='CNY'?'CNY':'';
+  if(!id||!cur||!(typeof fx==='number'&&fx>0&&fx<=1000&&typeof fee==='number'&&fee>0&&fee<=100))return json({error:'invalid'},400);
+  await ensureVendorTrips(db);await ensureCur(db);
+  const r=await db.prepare('UPDATE trips SET fx=?,fee=?,cur=? WHERE id=?').bind(fx,fee,cur,id).run();
+  if(!r.meta?.changes)return json({error:'not_found'},404);
+  return json({ok:true,id,fx,fee,cur});
+ }
  if(request.method==='POST'&&url.pathname==='/api/trips/vendor/edit'){
   if(!owner)return json({error:'forbidden'},403);
   if(request.headers.get('Origin')!==url.origin||!request.headers.get('Content-Type')?.startsWith('application/json'))return json({error:'forbidden'},403);
@@ -56,9 +69,9 @@ async function tripsAPI({request,url,db,member,json,owner}){
   return json({id:vdId(c.id),name:c.name,created});
  }
  if(request.method!=='GET'||url.pathname!=='/api/trips')return json({error:'not_found'},404);
- await ensureVendorTrips(db);
+ await ensureVendorTrips(db);await ensureCur(db);
  const rows=buyer
-  ?(await db.prepare("SELECT t.id,t.name,c.icons FROM trips t JOIN companies c ON 'vd-'||c.id=t.id ORDER BY t.name COLLATE NOCASE").all()).results
-  :(member.company_id?(await db.prepare('SELECT t.id,t.name,c.icons FROM trips t JOIN companies c ON c.id=? WHERE t.id=?').bind(member.company_id,vdId(member.company_id)).all()).results:[]);
- return json({trips:rows.map(r=>({id:r.id,name:r.name,icons:r.icons||'',status:'open',joined:true})),all:buyer});
+  ?(await db.prepare("SELECT t.id,t.name,t.fx,t.fee,t.cur,c.icons FROM trips t JOIN companies c ON 'vd-'||c.id=t.id ORDER BY t.name COLLATE NOCASE").all()).results
+  :(member.company_id?(await db.prepare('SELECT t.id,t.name,t.cur,c.icons FROM trips t JOIN companies c ON c.id=? WHERE t.id=?').bind(member.company_id,vdId(member.company_id)).all()).results:[]);
+ return json({trips:rows.map(r=>({id:r.id,name:r.name,icons:r.icons||'',status:'open',joined:true,cur:r.cur||'CNY',...(buyer?{fx:r.fx,fee:r.fee}:{})})),all:buyer});
 }

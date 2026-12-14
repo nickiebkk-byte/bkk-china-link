@@ -94,4 +94,15 @@ const hpRow=(await call(boss,'GET','/api/work?kind=field',null,A)).data.items[0]
 r=await call(va,'POST','/api/work/action',{id:hpRow,action:'delete'},A);ok('vendor cannot delete a HomePro row',r.status===403);
 r=await call(boss,'POST','/api/work/action',{id:hpRow,action:'delete'},A);ok('HomePro deletes any product row',r.status===200);
 
+console.log('Vendor currency / rate / fee');
+r=await call(boss,'GET','/api/trips');ok('every vendor defaults to CNY',r.data.trips.every(t=>t.cur==='CNY'));
+r=await call(hp2,'POST','/api/trips/vendor/rates',{id:A,fx:35,fee:1.07,cur:'USD'});ok('HomePro sets USD, rate and fee for one vendor',r.status===200&&r.data.cur==='USD');
+r=await call(hp2,'GET','/api/trips');const ta=r.data.trips.find(t=>t.id===A),tb=r.data.trips.find(t=>t.id===B);
+ok('only that vendor changed',ta.cur==='USD'&&ta.fx===35&&ta.fee===1.07&&tb.cur==='CNY');
+r=await call(hp2,'GET','/api/work/rates',null,A);ok('rates endpoint reports the vendor currency',r.data.fx===35&&r.data.cur==='USD');
+r=await call(va,'GET','/api/trips');ok('vendor sees its currency but not the rate or fee',r.data.trips[0].cur==='USD'&&!('fx' in r.data.trips[0])&&!('fee' in r.data.trips[0]));
+r=await call(va,'POST','/api/trips/vendor/rates',{id:A,fx:1,fee:1,cur:'CNY'});ok('vendor cannot change it',r.status===403);
+r=await call(hp2,'POST','/api/trips/vendor/rates',{id:A,fx:0,fee:1,cur:'USD'});ok('bad rate rejected',r.status===400);
+r=await call(hp2,'POST','/api/trips/vendor/rates',{id:A,fx:5,fee:1,cur:'EUR'});ok('unknown currency rejected',r.status===400);
+
 console.log('\nVENDOR WORKSPACE TESTS PASSED ('+n+')');

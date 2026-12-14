@@ -11,7 +11,7 @@ async function workflowAPI({request,url,db,member,userId,json,owner=false,trip})
  const buyer=member.role==='homepro', company=member.company_id;
  const rowById=id=>db.prepare('SELECT * FROM sourcing_work WHERE id=? AND (?=\'ALL\' OR trip_id=?)'+(buyer?'':' AND company_id=?')).bind(id,trip.id,trip.id,...(buyer?[]:[company])).first();
  if(request.method==='GET'){
-  if(url.pathname==='/api/work/rates')return buyer?json({fx:trip.fx,fee:trip.fee}):json({error:'forbidden'},403);
+  if(url.pathname==='/api/work/rates'){if(!buyer)return json({error:'forbidden'},403);let cur='CNY';try{cur=(await db.prepare('SELECT cur FROM trips WHERE id=?').bind(trip.id).first())?.cur||'CNY'}catch{}return json({fx:trip.fx,fee:trip.fee,cur})}
   if(url.pathname==='/api/work/photo'){
    const id=url.searchParams.get('id'),row=await rowById(id);
    if(!row)return json({error:'not_found'},404);
