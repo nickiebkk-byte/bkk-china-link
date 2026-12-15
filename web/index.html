@@ -1251,6 +1251,13 @@ html #trip-gate .tg-card.tg-vd[data-vi] .vi-name{container-type:inline-size;font
 @media(min-width:700px){html #trip-gate .tg-card.tg-vd[data-vi] .vi-name{font-size:clamp(.72rem,1.15vw,.95rem)!important}}
 html #trip-gate .tg-go .tg-tile.pi{grid-column:1/-1;width:100%!important;flex:1 1 100%!important}html #trip-gate .tg-go .tg-tile.pi .tg-go-tx small{font-size:.8rem;font-weight:800;color:#5a6490}
 @media(min-width:900px){html #trip-gate .tg-tiles.tg-go{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:20px!important}html #trip-gate .tg-go .tg-tile,html #trip-gate .tg-go .tg-tile.pi{grid-column:auto!important;width:auto!important;flex:none!important}}
+html .account-wrap.wide-set{max-width:min(1500px,97vw)!important}
+@media(min-width:900px){.account-wrap.wide-set .mem-table{min-width:0;width:100%}.account-wrap.wide-set .mem-wrap{margin:0;overflow-x:visible}}
+.mem-table td:nth-child(3){white-space:nowrap}.mem-table td:nth-child(4){white-space:nowrap}
+.mem-rev label{display:block;margin:0!important;padding:0!important}.mem-rev select{margin:0!important}
+.mem-rev{gap:4px!important}.mem-rev button{margin:0!important}
+.mem-table th,.mem-table td{padding:10px 12px}.mem-table{font-size:.85rem}.mem-who strong{font-size:.92rem}.mem-table small{font-size:.78rem}
+.mem-act button{width:auto;display:inline-block;margin:0 4px 4px 0}.mem-act{white-space:normal}
 </style>
 <header><strong class="brand" aria-label="BKK CHINA LINK"><img class="brand-logo" alt="BKK CHINA LINK" src="/login-assets/wordmark.webp?v=3"></strong><nav id="nav"></nav><button id="account-menu" class="account-top" hidden></button><select id="lang" aria-label="Language / ภาษา / 语言"><option value="th" lang="th">ไทย</option><option value="en" lang="en">English</option><option value="zh" lang="zh-Hans">中文</option></select></header>
 <main><div class="account-wrap"><section class="card account" id="account" aria-live="polite">กำลังตรวจสอบบัญชี… / Checking your account… / 正在检查账户…</section></div><div id="workspace" hidden><div class="hero"><div class="hero-head"><img id="hero-icon" class="hero-icon" alt="" hidden><div class="hero-text"><h1 id="title"></h1><p id="subtitle"></p></div></div></div><div id="pend-bar" hidden></div><div id="app"></div><div id="status" role="status"></div></div></main>
@@ -1983,6 +1990,7 @@ function renderAccount(){
   members:owner?membersTable():''
  };
  by('account').innerHTML='<h1>'+t('การตั้งค่า','设置','Settings')+'</h1>'+tabBar+'<div class="spanel">'+panels[settingsTab]+'</div>'+status;
+ by('account').parentElement.classList.toggle('wide-set',settingsTab==='members');
 }
 async function refreshAccount(){
  const previous=accountState;
