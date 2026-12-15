@@ -116,6 +116,18 @@ async function setPassword(db,userId,password){
  ]);
 }
 let profilesReady=false;
+let loginCols=false;
+async function ensureLoginCols(db){
+ if(loginCols)return;
+ for(const c of ['last_login INTEGER','last_fail INTEGER','last_fail_reason TEXT']){try{await db.prepare('ALTER TABLE users ADD COLUMN '+c).run()}catch{}}
+ loginCols=true;
+}
+async function noteLogin(db,id,reason){
+ try{await ensureLoginCols(db);
+  if(reason)await db.prepare('UPDATE users SET last_fail=?,last_fail_reason=? WHERE id=?').bind(Date.now(),reason,id).run();
+  else await db.prepare('UPDATE users SET last_login=? WHERE id=?').bind(Date.now(),id).run();
+ }catch{}
+}
 async function ensureProfiles(db){
  if(profilesReady)return;
  await db.prepare("CREATE TABLE IF NOT EXISTS signup_profiles (user_id TEXT PRIMARY KEY NOT NULL REFERENCES users(id), role TEXT NOT NULL CHECK(role IN ('homepro', 'vendor')), first_name TEXT NOT NULL, last_name TEXT NOT NULL, position TEXT NOT NULL, company_name TEXT, status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending', 'rejected')), created INTEGER NOT NULL)").run();
@@ -141,7 +153,7 @@ async function authAPI({request,url,env}){
  const email=data.email.trim().toLowerCase();
  const ip=request.headers.get('CF-Connecting-IP')||'unknown';
  const keys=['e:'+await hash(email),'ip:'+await hash(ip)];
- if(await blocked(db,keys))return authJson({error:'locked'},429);
+ if(await blocked(db,keys)){if(!signup){const u=await db.prepare('SELECT id FROM users WHERE email=?').bind(email).first();if(u)await noteLogin(db,u.id,'locked')}return authJson({error:'locked'},429)}
  if(signup){
   const profile=data.role==='homepro'||data.role==='vendor';
   let info=null;
@@ -163,11 +175,13 @@ async function authAPI({request,url,env}){
    await db.prepare('INSERT INTO signup_profiles(user_id,role,first_name,last_name,position,company_name,status,created,icons) VALUES(?,?,?,?,?,?,?,?,?)').bind(id,info.role,info.first,info.last,info.position,info.company,'pending',Date.now(),info.icons).run();
    if(info.owner)await db.prepare("INSERT INTO memberships (user_id,email,role,company_id,status) VALUES (?,?,'homepro',NULL,'approved') ON CONFLICT(user_id) DO NOTHING").bind(id,email).run();
   }
+  await noteLogin(db,id);
   return authJson({ok:true},200,await startSession(db,id));
  }
  const user=await db.prepare('SELECT id,pass FROM users WHERE email=?').bind(email).first();
  const ok=await checkPass(data.password,user?.pass);
- if(!user||!ok){await noteFail(db,keys);return authJson({error:'credentials'},401)}
+ if(!user||!ok){await noteFail(db,keys);if(user)await noteLogin(db,user.id,'credentials');return authJson({error:'credentials'},401)}
  await db.prepare('DELETE FROM auth_attempts WHERE key=?').bind(keys[0]).run();
+ await noteLogin(db,user.id);
  return authJson({ok:true},200,await startSession(db,user.id));
 }

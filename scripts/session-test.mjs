@@ -49,6 +49,12 @@ a=await req('GET','/api/account',{cookie:ck}); ok('expired session rejected',a.s
 for(let i=0;i<8;i++)await req('POST','/api/auth/login',{body:{email:'boss@example.com',password:'bad-bad-bad'},ip:'9.9.9.9'});
 r=await req('POST','/api/auth/login',{body:{email:'boss@example.com',password:pw},ip:'8.8.8.8'}); ok('lockout after repeated failures (even with right password)',r.status===429);
 sqlite.exec('DELETE FROM auth_attempts');
+{const u=sqlite.prepare("SELECT last_login,last_fail,last_fail_reason FROM users WHERE email='boss@example.com'").get();
+ ok('login time recorded on success',u.last_login>0);
+ ok('latest failure and its reason recorded (locked)',u.last_fail>0&&u.last_fail_reason==='locked');
+ await req('POST','/api/auth/login',{body:{email:'boss@example.com',password:'nope-nope'},ip:'7.7.7.7'});
+ ok('wrong password recorded as credentials',sqlite.prepare("SELECT last_fail_reason r FROM users WHERE email='boss@example.com'").get().r==='credentials');
+ sqlite.exec('DELETE FROM auth_attempts')}
 // owner reset
 r=await req('POST','/api/auth/login',{body:{email:'boss@example.com',password:pw}});const bossCk='ys_session='+r.cookie;
 await req('POST','/api/auth/signup',{body:{email:'v@yiwu.cn',password:'vendor-pass-1',code:'INVITE-1'}});

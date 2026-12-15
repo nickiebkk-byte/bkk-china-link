@@ -1239,6 +1239,14 @@ html .rev-row .cns{box-shadow:0 0 0 3px #FFD60A;border-radius:14px;animation:sal
 #trip-gate .tg-card.tg-vd[data-vi] .vi-name{min-height:calc(2.4em + 20px);box-sizing:border-box;display:flex;align-items:center;padding-right:112px!important;line-height:1.2}
 #trip-gate .tg-card.tg-vd[data-vi] .vi-name{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;align-content:center}
 .tg-vd-fx{bottom:22px!important}.tg-vd-kb{bottom:26px!important}
+.mem-sum{margin:6px 0 10px;font-size:.9rem}.mem-bad{color:#c62828;font-weight:700}.mem-ok{color:#2e7d32;font-weight:700}.mem-none{color:#8a93ad}
+.mem-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:0 -6px}.mem-table{width:100%;min-width:780px;border-collapse:collapse;font-size:.78rem;line-height:1.25}
+.mem-table th{position:sticky;top:0;background:#eef1ff;color:#0B1A5C;text-align:left;padding:8px 8px;font-weight:800;white-space:nowrap;border-bottom:2px solid #cfd6f5}
+.mem-table td{padding:8px;border-bottom:1px solid #e6e9f5;vertical-align:top}.mem-table tr.mem-prob td{background:#fff6f4}
+.mem-table small{display:block;color:#6b7596;font-size:.72rem;word-break:break-all}.mem-who strong{display:block;font-size:.82rem}
+.mem-pr span{display:block;margin-bottom:2px}.mem-pr span:not(.mem-ok){color:#c62828;font-weight:600}
+.mem-rev{display:flex;flex-direction:column;gap:4px;margin:0}.mem-rev select{font-size:.75rem;padding:4px 6px;min-height:0;width:100%}.mem-rev button{min-height:0;padding:3px 8px;align-self:flex-start}
+.mem-act{white-space:nowrap}.mem-act button{display:block;width:100%;min-height:0;padding:4px 8px;margin:0 0 4px;font-size:.74rem}
 </style>
 <header><strong class="brand" aria-label="BKK CHINA LINK"><img class="brand-logo" alt="BKK CHINA LINK" src="/login-assets/wordmark.webp?v=3"></strong><nav id="nav"></nav><button id="account-menu" class="account-top" hidden></button><select id="lang" aria-label="Language / ภาษา / 语言"><option value="th" lang="th">ไทย</option><option value="en" lang="en">English</option><option value="zh" lang="zh-Hans">中文</option></select></header>
 <main><div class="account-wrap"><section class="card account" id="account" aria-live="polite">กำลังตรวจสอบบัญชี… / Checking your account… / 正在检查账户…</section></div><div id="workspace" hidden><div class="hero"><div class="hero-head"><img id="hero-icon" class="hero-icon" alt="" hidden><div class="hero-text"><h1 id="title"></h1><p id="subtitle"></p></div></div></div><div id="pend-bar" hidden></div><div id="app"></div><div id="status" role="status"></div></div></main>
@@ -1888,6 +1896,37 @@ document.addEventListener('click',async e=>{
  try{const r=await fetch('/api/notify/test',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:'{}'});msg.textContent=r.ok?t('ส่งแล้ว ตรวจดูในแอป ntfy','已发送，请查看 ntfy 应用','Sent — check the ntfy app'):t('ส่งไม่สำเร็จ ลองใหม่อีกครั้ง','发送失败，请重试','Could not send — try again')}catch{msg.textContent=t('ส่งไม่สำเร็จ','发送失败','Could not send')}
  b.disabled=false;
 });
+
+function membersTable(){
+ const rows=accountState.requests||[];
+ if(!rows.length)return '<p>'+t('ยังไม่มีคำขอสมัคร','暂无注册申请','No registrations yet.')+'</p>';
+ const fmt=ms=>new Date(ms).toLocaleString('th-TH',{timeZone:'Asia/Bangkok',day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
+ const probs=r=>{
+  const a=[];
+  const failNow=r.last_fail&&r.last_fail>(r.last_login||0);
+  if(failNow)a.push(r.last_fail_reason==='locked'?t('ถูกล็อกชั่วคราว (ใส่รหัสผิดหลายครั้ง)','因多次输错被暂时锁定','Temporarily locked (too many wrong passwords)'):t('รหัสผ่านผิด','密码错误','Wrong password'));
+  if(r.status==='pending')a.push(t('รออนุมัติ — ยังเข้าใช้ไม่ได้','待审批，暂无法使用','Awaiting approval — cannot use yet'));
+  if(r.status==='rejected')a.push(t('ถูกระงับ / ไม่อนุมัติ','已停用/被拒绝','Suspended / declined'));
+  if(r.role==='vendor'&&!r.company_id&&!r.profile_only&&r.status==='approved')a.push(t('ยังไม่ผูกบริษัท Vendor','未关联供应商公司','No vendor company linked'));
+  return a;
+ };
+ const nOk=rows.filter(r=>r.status==='approved').length,nPend=rows.filter(r=>r.status==='pending').length,nProb=rows.filter(r=>probs(r).length).length;
+ const head='<div class="mem-sum"><b>'+rows.length+'</b> '+t('บัญชี','个账户','accounts')+' · '+t('อนุมัติ','已批准','approved')+' <b>'+nOk+'</b> · '+t('รออนุมัติ','待审批','pending')+' <b>'+nPend+'</b> · '+t('มีปัญหา','有问题','with problems')+' <b class="mem-bad">'+nProb+'</b></div>';
+ const body=rows.map(r=>{
+  const pr=probs(r),nm=[r.first_name,r.last_name].filter(Boolean).join(' ')||r.email;
+  const failNow=r.last_fail&&r.last_fail>(r.last_login||0);
+  const login=failNow?'<span class="mem-bad">❌ '+t('เข้าไม่ได้','登录失败','Failed')+'</span><small>'+fmt(r.last_fail)+'</small>':r.last_login?'<span class="mem-ok">✅ '+t('เข้าได้','登录成功','OK')+'</span><small>'+fmt(r.last_login)+'</small>':'<span class="mem-none">'+t('ยังไม่มีข้อมูล','暂无数据','No data yet')+'</span>';
+  const who='<strong>'+esc(nm)+'</strong><small>'+esc(r.email)+'</small>'+(r.position?'<small>'+esc(r.position)+'</small>':'');
+  const rc=r.profile_only?'<span>'+esc(r.role==='homepro'?'HomePro':vendorLabel())+'</span>'+(r.company?'<small>'+esc(r.company)+'</small>':''):
+   '<form class="admin-revise mem-rev" data-revise="'+esc(r.user_id)+'">'+pick('role','',r.role,[['homepro','HomePro'],['vendor',vendorLabel()]])+pick('companyId','',r.company_id??'',[['',t('— ไม่มี —','— 无 —','— none —')],...accountState.companies.map(c=>[c.id,c.name])])+'<button title="'+t('แก้ไข (Revise)','修改','Revise')+'">💾</button></form>';
+  const act=(r.status!=='approved'?'<button class="primary" data-access="approved" data-user="'+esc(r.user_id)+'">'+t('อนุมัติ','批准','Approve')+'</button>':'')+
+   (r.status!=='rejected'?'<button data-access="rejected" data-user="'+esc(r.user_id)+'">'+t('ระงับ','停用','Suspend')+'</button>':'')+
+   '<button data-reset data-user="'+esc(r.user_id)+'">'+t('รีเซ็ตรหัส','重设密码','Reset pw')+'</button>'+
+   '<button data-delete-user="'+esc(r.user_id)+'">'+t('ลบ','删除','Delete')+'</button>';
+  return '<tr class="'+(pr.length?'mem-prob':'')+'"><td class="mem-who">'+who+'</td><td class="mem-rc">'+rc+'</td><td>'+statuses(r.status)+'</td><td class="mem-login">'+login+'</td><td class="mem-pr">'+(pr.length?pr.map(x=>'<span>'+esc(x)+'</span>').join(''):'<span class="mem-ok">'+t('ปกติ','正常','OK')+'</span>')+'</td><td class="mem-act">'+act+'</td></tr>';
+ }).join('');
+ return head+'<div class="mem-wrap"><table class="mem-table"><thead><tr><th>'+t('สมาชิก','成员','Member')+'</th><th>'+t('บทบาท / บริษัท','角色/公司','Role / Company')+'</th><th>'+t('สถานะ','状态','Status')+'</th><th>'+t('Login ล่าสุด','最近登录','Last login')+'</th><th>'+t('ปัญหา','问题','Problem')+'</th><th>'+t('จัดการ','操作','Actions')+'</th></tr></thead><tbody>'+body+'</tbody></table></div>';
+}
 function renderAccount(){
  const member=accountState?.member,owner=accountState?.owner;
  const status='<p id="account-status" role="status">'+esc(accountError)+'</p>';
@@ -1937,14 +1976,7 @@ function renderAccount(){
   vendors:owner?'<p class="note">'+t('ชื่อที่เพิ่มที่นี่จะขึ้นในทุกส่วนที่เลือก Vendor','此处添加的名称会出现在所有选择供应商的位置','Names added here appear everywhere a vendor can be chosen.')+'</p>'+
    (accountState.companies.length?accountState.companies.map(c=>'<form class="row detail admin-company" data-company-edit="'+esc(c.id)+'"><input name="name" value="'+esc(c.name)+'" maxlength="150" required aria-label="'+t('ชื่อ Vendor','供应商名称','Vendor name')+'"><div class="buttons"><button class="primary" name="do" value="rename">'+t('บันทึกชื่อ','保存名称','Save name')+'</button><button name="do" value="delete" formnovalidate>'+UI(3,1)+''+t('ลบ','删除','Delete')+'</button></div></form>').join(''):'<p>'+t('ยังไม่มี Vendor','暂无供应商','No vendors yet.')+'</p>')+
    '<form id="new-company">'+input('name',t('เพิ่มชื่อ Vendor ใหม่','添加新供应商','Add new vendor'),'','text','required maxlength="150"')+'<button class="primary">'+UI(3,2)+''+t('เพิ่ม Vendor','添加供应商','Add vendor')+'</button></form>':'',
-  members:owner?(accountState.requests.length?accountState.requests.map(r=>'<details class="row detail amem"'+(r.status!=='approved'?' open':'')+'><summary><strong>'+esc([r.first_name,r.last_name].filter(Boolean).join(' ')||r.email)+'</strong><small>'+esc(r.role==='homepro'?'HomePro':vendorLabel())+(r.company?' · '+esc(r.company):'')+' · '+statuses(r.status)+'</small></summary><p>'+esc(r.email)+(r.position?' · '+esc(r.position):'')+'</p>'+
-    (r.profile_only?'':'<form class="admin-revise" data-revise="'+esc(r.user_id)+'">'+pick('role',t('บทบาท','角色','Role'),r.role,[['homepro','HomePro'],['vendor',vendorLabel()]])+pick('companyId',t('บริษัท Vendor','供应商公司','Vendor company'),r.company_id??'',[['',t('— ไม่มี —','— 无 —','— none —')],...accountState.companies.map(c=>[c.id,c.name])])+'<button>'+UI(3,0)+''+t('แก้ไข (Revise)','修改','Revise')+'</button></form>')+
-    '<div class="buttons">'+
-    (r.status!=='approved'?'<button class="primary" data-access="approved" data-user="'+esc(r.user_id)+'">'+t('อนุมัติ (Approve)','批准','Approve')+'</button>':'')+
-    (r.status!=='rejected'?'<button data-access="rejected" data-user="'+esc(r.user_id)+'">'+t('ระงับ / ไม่อนุมัติ','停用 / 拒绝','Suspend / decline')+'</button>':'')+
-    (true?'':'<button data-upload-perm data-user="'+esc(r.user_id)+'" data-allow="'+(r.can_upload?'0':'1')+'" class="'+(r.can_upload?'primary':'')+'">'+t('สิทธิ์อัปโหลดไฟล์: '+(r.can_upload?'เปิด (กดเพื่อปิด)':'ปิด (กดเพื่อเปิด)'),'上传文件权限：'+(r.can_upload?'已开启（点击关闭）':'已关闭（点击开启）'),'File upload: '+(r.can_upload?'ON (tap to turn off)':'OFF (tap to turn on)'))+'</button>')+
-    '<button data-reset data-user="'+esc(r.user_id)+'">'+t('ตั้งรหัสผ่านใหม่','重设密码','Reset password')+'</button>'+
-    '<button data-delete-user="'+esc(r.user_id)+'">'+t('ลบบัญชี','删除账户','Delete account')+'</button></div></details>').join(''):'<p>'+t('ยังไม่มีคำขอสมัคร','暂无注册申请','No registrations yet.')+'</p>'):''
+  members:owner?membersTable():''
  };
  by('account').innerHTML='<h1>'+t('การตั้งค่า','设置','Settings')+'</h1>'+tabBar+'<div class="spanel">'+panels[settingsTab]+'</div>'+status;
 }
