@@ -5231,6 +5231,23 @@ html #trip-gate .tg-for-ico{width:44px!important}
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
 })();
 </script>
+<script>
+(function(){
+ // Deep link: <app>/#admin opens the Admin settings (members) once the owner is signed in and approved
+ if(location.hash!=='#admin')return;
+ let n=0;const iv=setInterval(()=>{
+  if(++n>200){clearInterval(iv);return}
+  if(typeof accountState==='undefined'||accountState?.member?.status!=='approved')return;
+  clearInterval(iv);
+  try{history.replaceState(null,'',location.pathname+location.search)}catch{}
+  if(!accountState.owner)return;
+  try{sessionStorage.setItem('ys-landing','1')}catch{}
+  document.querySelector('#trip-gate.on [data-trip-close]')?.click();
+  try{settingsTab='members'}catch{}
+  setTimeout(()=>document.getElementById('account-menu')?.click(),0);
+ },300);
+})();
+</script>
 <script src="/chat.js" defer></script>
 <script src="/upload.js" defer></script>
 <script src="/pdfpick.js" defer></script>
