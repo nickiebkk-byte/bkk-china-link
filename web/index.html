@@ -3029,7 +3029,7 @@ function revBlock(row){
   const c=revCost(fobVal,saleVal),q=+qtyVal>0?+qtyVal:null;
   const hpView=!isBuyer;const n=info.length+1,vals=[fobVal,qtyVal,saleVal],lab=['FOB ¥',t('จำนวน','数量','Qty'),t('ราคาขาย ฿','售价 ฿','Sale ฿')];
   const mf=[0,1,2].map(i=>!!keys&&!(i===2&&(!isBuyer||cls==='rev-shop'))&&roleKey(keys[i])&&!(+vals[i]>0));
-  const shopSaleMiss=isBuyer&&!!keys&&canKeyWork(keys[2])&&!(+saleVal>0);
+  const shopSaleMiss=isBuyer&&!!keys&&canKeyWork(keys[2])&&!(+saleVal>0)&&!(cls==='rev-shop'&&row.kind==='offer');
   if(shopSaleMiss)mf[2]=2;
   const miss=[];(keys||[]).forEach((k,i)=>{if(i===2&&(!isBuyer||cls==='rev-shop'))return;if(roleKey(k)&&!(+vals[i]>0))miss.push(lab[i])});
   info.push({n,title,miss,cls,shopSaleMiss,fill:vals.some(v=>+v>0),done:+fobVal>0&&+qtyVal>0});
@@ -3060,6 +3060,7 @@ function revBlock(row){
  const top=Math.max(0,...info.map((r,i)=>r.fill?i:0));
  const cur=(()=>{
   const st=d.stage,idxOf=cl=>info.map((r,i)=>r.cls===cl?i:-1).filter(i=>i>=0);
+  if(st==='vd'&&row.kind==='offer'&&isBuyer&&info.find(r=>r.cls==='rev-shop')?.done){const h=idxOf('rev-hp');if(h.length)return h[0]}
   if(st==='vd'){const l=[...idxOf('rev-shop'),...idxOf('rev-vd')];if(l.length)return l.find(i=>!info[i].done)??l.at(-1)}
   if(st==='start'){const l=idxOf('rev-hp');if(l.length)return l.find(i=>!info[i].done)??l.at(-1)}
   if(st==='hp'||st==='vda'||st==='done'){const l=idxOf('rev-vd');if(l.length)return l[0]}
