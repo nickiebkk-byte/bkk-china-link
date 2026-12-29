@@ -231,6 +231,7 @@ async function workflowAPI({request,url,db,member,userId,json,owner=false,trip})
   if(action==='approve'&&(details.quote||row.kind==='offer')&&history.at(-1)?.action!=='unavailable'&&history.at(-1)?.action!=='question')next='approved';
   if(action==='reject'&&row.kind==='offer'&&note)next='rejected';
  }
+ if(buyer&&['buyer','vendor'].includes(row.status)&&action==='reject'&&['offer','request'].includes(row.kind))next='rejected';
  if(buyer&&['buyer','vendor'].includes(row.status)&&action==='cancel'&&note)next='cancelled';
  if(!next)return json({error:'invalid'},400);
  const buyerSent=row.buyer_sent??(buyer?now:null), due=workDue(data.due)||row.due;

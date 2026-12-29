@@ -2626,13 +2626,13 @@ const canKeyWork=key=>accountState.owner||(workIsBuyer()?!vendorOnlyKeys.include
 const workActionNames={
  capture:['บันทึกภาพ','记录商品','Captured'],assign:['Buyer ส่งงาน','采购员派单','Buyer assigned'],send:['Buyer ส่งโจทย์','采购员发出需求','Buyer sent request'],
  quote:['ส่งราคา','提交报价','Quote sent'],revise:['Revise · ขอแก้ไข','要求修改','Revise'],approve:['Approve · อนุมัติ','批准','Approve'],
- reject:['HomePro ปฏิเสธ','HomePro 拒绝','HomePro rejected'],cancel:['ยกเลิก','取消','Cancel'],accept:['รับงาน','接受任务','Accept'],
+ reject:['ขอผ่านก่อน','暂不采用','Pass for now'],cancel:['ยกเลิก','取消','Cancel'],accept:['รับงาน','接受任务','Accept'],
  question:['ขอข้อมูลเพิ่ม','请求补充信息','Request details'],unavailable:['หาไม่พบ','未找到','Unavailable']
 };
 const workLabel=action=>t(...workActionNames[action]);
 const workStatus=status=>({
  captured:t('รอ HomePro ยืนยัน','待 HomePro 确认','Waiting HomePro confirm'),vendor:t('รอ Vendor ยืนยัน','待供应商确认','Waiting Vendor confirm'),buyer:t('รอ HomePro ยืนยัน','待 HomePro 确认','Waiting HomePro confirm'),
- approved:t('ยืนยันการสั่งซื้อ','确认下单','Order confirmed'),rejected:t('HomePro ปฏิเสธ','HomePro 拒绝','HomePro rejected'),cancelled:t('ยกเลิก','已取消','Cancelled')
+ approved:t('ยืนยันการสั่งซื้อ','确认下单','Order confirmed'),rejected:t('HomePro ขอผ่านก่อน','HomePro 暂不采用','HomePro passed for now'),cancelled:t('ยกเลิก','已取消','Cancelled')
 })[status];
 const reqStatus=row=>{
  const d=row.details??{};
@@ -2754,7 +2754,8 @@ function actionsRow(row){
  const card=d.hasCard?'<a class="button wa-btn" target="_blank" rel="noopener" href="/api/work/photo?type=card&id='+encodeURIComponent(row.id)+'">'+ic('open-card')+'<span>'+t('นามบัตร','名片','Card')+'</span></a>':'';
  const del=(workIsBuyer()||(row.kind==='field'&&row.details?.upBy==='vendor'))?'<button type="button" class="button wa-btn wa-del" data-row-delete="'+esc(row.id)+'"'+(workDemo?' disabled':'')+'>'+ic('delete')+'<span>'+t('ลบ','删除','Delete')+'</span></button>':'';
  const ap=(k,label)=>'<button type="button" class="button wa-btn wa-ap'+(!accountState.owner&&(k==='hp')!==workIsBuyer()?' wa-other':'')+(d[k+'Approved']?' active':'')+(k===apTurn?' go':'')+'" data-approve="'+k+'" data-approve-id="'+esc(row.id)+'" aria-pressed="'+(d[k+'Approved']?'true':'false')+'"'+(workDemo||(!accountState.owner&&(k==='hp')!==workIsBuyer())?' disabled':'')+'>'+ic('approve')+'<span>'+label+'</span></button>';
- const second=photo+card+del;
+ const pass=(workIsBuyer()&&['offer','request'].includes(row.kind)&&!finishedWork(row.status))?'<button type="button" class="button wa-btn wa-pass" data-pass-id="'+esc(row.id)+'"'+(workDemo?' disabled':'')+'>'+ic('progress')+'<span>'+t('ขอผ่านก่อน','暂不采用','Pass for now')+'</span></button>':'';
+ const second=photo+card+pass+del;
  return (apReady?'<p class="wa-note"><b>'+t('Vendor ต้องกด Vendor Approve เพื่อยืนยันราคา Final ทุกครั้ง','供应商每次都必须点击 Vendor Approve 确认最终价格','Vendor must press Vendor Approve to confirm the final price every time')+'</b></p>':'')+((d.updBy||d.hpBy||d.vdBy)?'<p class="wa-by">'+(d.updBy?'<span>updated by <b>'+esc(d.updBy)+'</b></span>':'')+((d.hpBy&&workIsBuyer())?'<span>approved by <b>'+esc(d.hpBy)+'</b> (HomePro)</span>':'')+(d.vdBy?'<span>approved by <b>'+esc(d.vdBy)+'</b> (Vendor)</span>':'')+'</p>':'')+'<div class="wa-wrap"><div class="work-actions wa-row wa-top">'+(apReady?(workIsBuyer()?ap('hp','HomePro Approve'):'')+ap('vd','Vendor Approve'):'')+(workIsBuyer()&&!workDemo?'<button type="button" class="button wa-btn wa-sample'+(d.sampleReq?' active':'')+'" data-sample-id="'+esc(row.id)+'" aria-pressed="'+(d.sampleReq?'true':'false')+'"><span>'+t('ขอตัวอย่าง','索取样品','Request sample')+'</span></button>':'')+'</div>'+(second?'<div class="work-actions wa-row wa-sub">'+second+'</div>':'')+'</div>';
 }
 function workDetail(row,now,hidePhoto=false){
@@ -3404,6 +3405,15 @@ document.addEventListener('click',async event=>{
    message(t('ลบแล้ว '+removed+' รายการ'+(failed?' · ลบไม่ได้ '+failed+' (มีงานที่มอบหมายให้ Vendor ผูกอยู่)':''),'已删除 '+removed+' 项'+(failed?'，失败 '+failed+' 项':''),'Deleted '+removed+' items'+(failed?' · '+failed+' could not be deleted':'')))}
   return;
  }
+ if(button.dataset.passId){
+  const row=workFind(r=>r.id===button.dataset.passId);
+  if(!row||workDemo)return;
+  if(!confirm(t('ขอผ่านรายการนี้ไว้ก่อนใช่ไหม? รายการจะย้ายไปอยู่ในสรุป "ขอผ่านก่อน" ใน Dashboard','暂不采用此条目？它会进入 Dashboard 的“暂不采用”汇总','Pass on this item for now? It will move to the "Passed" summary in the Dashboard.')))return;
+  button.disabled=true;
+  try{await postWork('/action',{id:row.id,action:'reject',revision:row.revision,note:''});await fetchWork(page);message(t('บันทึกแล้ว — ขอผ่านก่อน','已记录 — 暂不采用','Saved — passed for now'))}
+  catch(error){button.disabled=false;message(workErrorLabel(error))}
+  return;
+ }
  if(button.dataset.rowDelete){
   const row=workFind(r=>r.id===button.dataset.rowDelete);
   if(!row||workDemo)return;
@@ -4028,6 +4038,22 @@ function cardsPage(){
 }
 let dashQtyVendor='',dashQtyMc='';
 let dashStatMonth='';
+function passRows(){return (dashboardData?.work||[]).filter(r=>['offer','request'].includes(r.kind)&&!r.details?.cardOnly&&r.status==='rejected')}
+function passPage(){
+ if(!workIsBuyer())return '';
+ const rows=passRows().sort((a,b)=>(b.touched||0)-(a.touched||0));
+ const evOf=r=>[...(r.history||[])].reverse().find(e=>e.action==='reject')||{};
+ const group=f=>{const g=new Map();rows.forEach(r=>{const k=f(r)||'—';g.set(k,(g.get(k)||0)+1)});return [...g.entries()].sort((a,b)=>b[1]-a[1])};
+ const bars=a=>{const mx=Math.max(1,...a.map(x=>x[1]));return a.length?a.map(([k,n])=>'<div class="st-bar"><span>'+esc(k)+'</span><div class="st-track"><i class="st-pr" style="width:'+n/mx*100+'%"></i></div><b>'+n+'</b></div>').join(''):'<p class="muted">—</p>'};
+ const card=(title,body)=>'<section class="card"><h2>'+title+'</h2>'+body+'</section>';
+ const nOffer=rows.filter(r=>r.kind==='offer').length,nReq=rows.length-nOffer;
+ const kpi=(l,v)=>'<div class="dc-tile"><small>'+l+'</small><strong>'+v+'</strong></div>';
+ const list=rows.length?'<div class="tm-tbl tm-s"><div class="tm-h"><span>ID</span><span>'+t('รุ่น','型号','Model')+'</span><span>'+t('ประเภท','类型','Type')+'</span><span>'+t('วันที่','日期','Date')+'</span><span>'+t('โดย','操作人','By')+'</span></div>'+rows.map(r=>{const e=evOf(r);return '<div class="tm-r"><span>'+esc(r.reference_number||r.id)+'</span><span>'+esc(r.details?.name||r.details?.model||'—')+'<small> · '+esc(r.company||'')+'</small>'+(e.note?'<small> · '+esc(e.note)+'</small>':'')+'</span><span>'+(r.kind==='offer'?'OFFER':'REQUEST')+'</span><span>'+esc(e.at?bangkokDate(e.at):'—')+'</span><span>'+esc(e.by||'—')+'</span></div>'}).join('')+'</div>':'<p class="muted">'+t('ยังไม่มีรายการที่ขอผ่านก่อน','暂无暂不采用的条目','No passed items yet')+'</p>';
+ return '<section class="card"><div class="dc-tiles">'+kpi(t('ขอผ่านก่อนทั้งหมด','暂不采用合计','Total passed'),rows.length)+kpi('OFFER',nOffer)+kpi('REQUEST',nReq)+'</div></section>'+
+  card(t('แยกตาม Vendor','按供应商','By vendor'),bars(group(r=>r.company)))+
+  card(t('แยกตามเดือน','按月份','By month'),bars(group(r=>{const e=evOf(r);return e.at?new Date(e.at).toISOString().slice(0,7):''}).sort((a,b)=>a[0].localeCompare(b[0]))))+
+  card(t('รายการที่ขอผ่านก่อน','暂不采用的条目','Passed items'),list);
+}
 function timePage(){
  if(!workIsBuyer())return '';
  const DAY=864e5,STUCK=3*DAY,now=Date.now();
@@ -4133,7 +4159,7 @@ function qtyPage(){
 }
 function dashTabs(){
  const tile=(id,img,label,badge)=>'<button role="tab" data-dash-tab="'+id+'" class="dtile '+(dashTab===id?'active':'')+'"><img src="'+img+'" alt="" width="64" height="64"><span>'+label+'</span>'+(badge!=null?'<b class="nbadge">'+badge+'</b>':'')+'</button>';
- return '<div class="dash-tabs dtiles d3" role="tablist">'+tile('overview',navImg.dashboard,t('ภาพรวม','概览','Overview'))+(workIsBuyer()?tile('wish',navImg.wishlist,'Wishlist'):'')+(workIsBuyer()?tile('stats','/login-assets/i3-save.webp?v=5',t('สรุปการสั่ง','订购汇总','Order stats')):'')+(workIsBuyer()?tile('time','/login-assets/act-progress.webp?v=5',t('เวลาทำงาน','处理时长','Work time')):'')+(workIsBuyer()?'':tile('qty','/login-assets/i3-upload.webp?v=5',t('สรุปสินค้าและจำนวน','商品与数量汇总','Products & qty')))+(workIsBuyer()?tile('summary','/login-assets/act-open-photo.webp?v=5',t('สินค้ายืนยันสั่ง','已确认订购商品','Confirmed'),sumRows().length):'')+tile('sample','/login-assets/act-progress.webp?v=5',t('ขอตัวอย่าง','索取样品','Samples'),sampleRows().length)+tile('cards','/login-assets/act-open-card.webp?v=5',t('นามบัตร','名片','Business cards'),cardGroups().length)+tile('kl','/login-assets/icon-offers.webp?v=5',t('สั่งจากมาเลเซีย','马来西亚订单','Malaysia orders'),(klData?.rounds?.length)||null)+'</div>';
+ return '<div class="dash-tabs dtiles d3" role="tablist">'+tile('overview',navImg.dashboard,t('ภาพรวม','概览','Overview'))+(workIsBuyer()?tile('wish',navImg.wishlist,'Wishlist'):'')+(workIsBuyer()?tile('stats','/login-assets/i3-save.webp?v=5',t('สรุปการสั่ง','订购汇总','Order stats')):'')+(workIsBuyer()?tile('pass','/login-assets/act-delete.webp?v=5',t('ขอผ่านก่อน','暂不采用','Passed'),passRows().length):'')+(workIsBuyer()?tile('time','/login-assets/act-progress.webp?v=5',t('เวลาทำงาน','处理时长','Work time')):'')+(workIsBuyer()?'':tile('qty','/login-assets/i3-upload.webp?v=5',t('สรุปสินค้าและจำนวน','商品与数量汇总','Products & qty')))+(workIsBuyer()?tile('summary','/login-assets/act-open-photo.webp?v=5',t('สินค้ายืนยันสั่ง','已确认订购商品','Confirmed'),sumRows().length):'')+tile('sample','/login-assets/act-progress.webp?v=5',t('ขอตัวอย่าง','索取样品','Samples'),sampleRows().length)+tile('cards','/login-assets/act-open-card.webp?v=5',t('นามบัตร','名片','Business cards'),cardGroups().length)+tile('kl','/login-assets/icon-offers.webp?v=5',t('สั่งจากมาเลเซีย','马来西亚订单','Malaysia orders'),(klData?.rounds?.length)||null)+'</div>';
 }
 const sumPhoto=r=>(r.has_photo||r.has_quote_photo)?'/api/work/photo?id='+encodeURIComponent(r.id)+(r.has_photo?'':'&type=quote'):'';
 function sumRows(){
@@ -4300,6 +4326,7 @@ function dashboardPage(){
  if(dashTab==='wish'&&!isOfflineBuild&&workIsBuyer())return dashTabs()+wishDashPage();
  if(dashTab==='stats'&&!isOfflineBuild&&workIsBuyer())return dashTabs()+statsPage();
  if(dashTab==='time'&&!isOfflineBuild&&workIsBuyer())return dashTabs()+timePage();
+ if(dashTab==='pass'&&!isOfflineBuild&&workIsBuyer())return dashTabs()+passPage();
  if(dashTab==='qty'&&!isOfflineBuild&&!workIsBuyer())return dashTabs()+qtyPage();
  if(!workIsBuyer())return dashTabs()+(dashTab==='cards'?cardsPage():dashTab==='sample'?samplePage():vendorOverview());
  if(dashTab==='cards'&&!isOfflineBuild)return dashTabs()+cardsPage();
