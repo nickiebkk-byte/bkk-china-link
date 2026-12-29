@@ -3005,7 +3005,7 @@ function revCost(unit,sale){
  return {landed,sale,gp:landedVat!=null&&sale!=null?(sale-landedVat)/sale*100:null};
 }
 function compLatestFob(row){const d=row.details;return [d.vdCny,d.hrCny,d.hpCny,d.v1Cny,row.kind==='request'?d.quote?.cny:null,d.cny].map(Number).find(x=>x>0)||null}
-function compMissing(row){if(!['offer','request'].includes(row.kind)||!workIsBuyer())return [];const d=row.details,m=[];if(!(+d.shopee>0))m.push('SHOPEE');if(!(+d.lazada>0))m.push('LAZADA');return m}
+function compMissing(row){return [];const d=row.details,m=[];if(!(+d.shopee>0))m.push('SHOPEE');if(!(+d.lazada>0))m.push('LAZADA');return m}
 function compBanner(row){const m=compMissing(row);return m.length?'<div class="rev-warn" role="alert">⚠ '+t('ยังไม่ได้กรอก','尚未填写','Please fill in')+': <b>'+t('ราคาคู่แข่ง','竞品价格','Competitor prices')+'</b> ('+m.join(', ')+')</div>':''}
 function compBlock(row){
  if(!['offer','request'].includes(row.kind))return '';
@@ -3014,8 +3014,8 @@ function compBlock(row){
  const num=(key,label,val,ph,extra)=>'<label class="wk-f"><small>'+label+'</small><input class="work-sale-input wk-in'+(extra||'')+'" type="text" inputmode="decimal" data-wk-id="'+id+'" data-wk-key="'+key+'" value="'+esc(val??'')+'" placeholder="'+ph+'" aria-label="'+esc(label)+'"></label>';
  const gpCell=(label,v)=>{const g=gpOf(v);return '<div class="wk-gp"><small>GP % @ '+label+'</small>'+(g==null?'<i>'+t('คำนวณอัตโนมัติ','自动计算','Calculated automatically')+'</i>':'<b class="'+(g<0?'neg':'')+'">'+g.toFixed(1)+'%</b>')+'</div>'};
  let h='';
- if(buyer)h+='<section class="card wk-card wk-comp"><p><b>'+t('ราคาคู่แข่ง','竞品价格','Competitor prices')+'</b> — '+t('HomePro ระบุราคาขายใน Shopee และ Lazada ก่อนเริ่มขั้นที่ 1 · GP% คิดจาก Landed ล่าสุดด้วยสูตรเดียวกับช่อง GP%','HomePro 在第 1 步前填写 Shopee 与 Lazada 售价 · GP% 按最新 Landed 与 GP% 栏同公式计算','HomePro enters the Shopee and Lazada prices before step 1 · GP% uses the latest Landed with the same formula as the GP% field')+'</p><div class="wk-grid2">'+
-  num('shopee','SHOPEE ฿',d.shopee,'฿',+d.shopee>0?'':' wk-miss')+gpCell('SHOPEE',d.shopee)+num('lazada','LAZADA ฿',d.lazada,'฿',+d.lazada>0?'':' wk-miss')+gpCell('LAZADA',d.lazada)+'</div></section>';
+ if(buyer)h+='<section class="card wk-card wk-comp"><p><b>'+t('ราคาคู่แข่ง','竞品价格','Competitor prices')+'</b> — '+t('HomePro ระบุราคาขายใน Shopee และ Lazada (ไม่บังคับ) · GP% คิดจาก Landed ล่าสุดด้วยสูตรเดียวกับช่อง GP%','HomePro 可填写 Shopee 与 Lazada 售价（非必填） · GP% 按最新 Landed 与 GP% 栏同公式计算','HomePro can enter the Shopee and Lazada prices (optional) · GP% uses the latest Landed with the same formula as the GP% field')+'</p><div class="wk-grid2">'+
+  num('shopee','SHOPEE ฿',d.shopee,'฿','')+gpCell('SHOPEE',d.shopee)+num('lazada','LAZADA ฿',d.lazada,'฿','')+gpCell('LAZADA',d.lazada)+'</div></section>';
  return h?'<div class="wk-wrap">'+h+'</div>':'';
 }
 function revBlock(row){
@@ -3133,7 +3133,7 @@ function workflowItemList(rows,now,opts={}){
    ('<span class="work-model-company" title="'+esc(row.company??'HomePro')+'">'+esc(row.company??'HomePro')+'</span>')+
    '<span class="work-model-price">'+(q.cny?'¥'+fmt(q.cny):row.kind==='request'&&(d.hpCny||d.cny)?'¥'+fmt(d.hpCny||d.cny):'—')+'</span>'+
       '<span class="work-model-status" data-st="'+(/ดำเนินการ|ยืนยันการสั่ง/.test(status)?'ok':/HomePro อนุมัติ|HomePro ยืนยัน/.test(status)?'hp':/Vendor/.test(status)?'vd':/พิจารณา/.test(status)?'rv':/เกินกำหนด/.test(status)?'late':'')+'">'+'<i class="st-tile">'+esc(status)+'</i>'+(d.sampleReq?'<em class="sample-tag"'+(workIsBuyer()&&!workDemo?' data-sample-id="'+esc(row.id)+'" role="button"':'')+'>'+t('ขอตัวอย่าง','索取样品','Sample requested')+'</em>':'')+'</span><span class="work-model-arrow" aria-hidden="true">›</span></summary>'+
-   '<div class="work-model-details">'+(isField?'<article class="card"><div class="sale-mkt"><label>'+t('ราคาขาย ฿','售价 ฿','Sale ฿')+' '+saleBox('')+'</label><label>'+t('ราคาตลาด ฿','市场价 ฿','Market price ฿')+' '+mktBox()+'</label></div><p>Landed '+landedBox()+' · GP '+(cost.gp!=null?fmt(cost.gp)+'%':'<span class="auto-ph">'+t('คำนวณอัตโนมัติ','自动计算','Auto-calculated')+'</span>')+' · '+t('จำนวน','数量','Qty')+' '+fmt(+d.qty||null)+'</p></article>'+revBlock(row):isReq?compBlock(row)+(pg==='offer'&&accountState?.owner!==true?compBanner(row):revBlock(row))+'<article class="card">'+actionsRow(row)+'</article>':'')+(!workIsBuyer()&&['field','offer','request'].includes(pg)?revBlock(row)+'<article class="card">'+actionsRow(row)+'</article>':'')+(isReq||row.kind==='request'||row.kind==='offer'?'':workDetail(row,now))+'</div></details></div>';
+   '<div class="work-model-details">'+(isField?'<article class="card"><div class="sale-mkt"><label>'+t('ราคาขาย ฿','售价 ฿','Sale ฿')+' '+saleBox('')+'</label><label>'+t('ราคาตลาด ฿','市场价 ฿','Market price ฿')+' '+mktBox()+'</label></div><p>Landed '+landedBox()+' · GP '+(cost.gp!=null?fmt(cost.gp)+'%':'<span class="auto-ph">'+t('คำนวณอัตโนมัติ','自动计算','Auto-calculated')+'</span>')+' · '+t('จำนวน','数量','Qty')+' '+fmt(+d.qty||null)+'</p></article>'+revBlock(row):isReq?compBlock(row)+revBlock(row)+'<article class="card">'+actionsRow(row)+'</article>':'')+(!workIsBuyer()&&['field','offer','request'].includes(pg)?revBlock(row)+'<article class="card">'+actionsRow(row)+'</article>':'')+(isReq||row.kind==='request'||row.kind==='offer'?'':workDetail(row,now))+'</div></details></div>';
  }).join('');
  const available=pageRows.filter(canSel);
  return (opts.as&&!opts.sel?'':opts.sel?tabBatchBar(rows)+workCompareCard(rows):workBatchForm(rows)+workCompareCard(rows))+'<div class="work-list work-list-selectable'+'"><div class="work-list-entry work-list-header">'+
