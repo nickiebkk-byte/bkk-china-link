@@ -1260,6 +1260,7 @@ html .account-wrap.wide-set{max-width:min(1500px,97vw)!important}
 .mem-act button{width:auto;display:inline-block;margin:0 4px 4px 0}.mem-act{white-space:normal}
 @media(min-width:600px){.wk-comp .wk-grid2{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .wk-comp .wk-f,.wk-comp .wk-gp{padding:10px}.wk-comp .wk-gp b{font-size:1.25rem}
+.tm-tbl{display:grid;gap:6px;overflow-x:auto}.tm-h,.tm-r{display:grid;grid-template-columns:minmax(120px,2fr) repeat(4,minmax(70px,1fr));gap:8px;align-items:center;font-size:.88rem;padding:8px 10px;border-radius:12px}.tm-h{background:#2447d6;color:#fff;font-weight:800}.tm-r{background:#f4f7ff}.tm-r span,.tm-h span{min-width:0;overflow-wrap:anywhere}.tm-s .tm-h,.tm-s .tm-r{grid-template-columns:minmax(90px,1fr) minmax(120px,2fr) minmax(90px,1.2fr) minmax(80px,1fr) minmax(60px,.8fr)}.tm-red{color:#c0392b}.tm-note{margin-top:10px;font-size:.8rem}
 </style>
 <header><strong class="brand" aria-label="BKK CHINA LINK"><img class="brand-logo" alt="BKK CHINA LINK" src="/login-assets/wordmark.webp?v=3"></strong><nav id="nav"></nav><button id="account-menu" class="account-top" hidden></button><select id="lang" aria-label="Language / ภาษา / 语言"><option value="th" lang="th">ไทย</option><option value="en" lang="en">English</option><option value="zh" lang="zh-Hans">中文</option></select></header>
 <main><div class="account-wrap"><section class="card account" id="account" aria-live="polite">กำลังตรวจสอบบัญชี… / Checking your account… / 正在检查账户…</section></div><div id="workspace" hidden><div class="hero"><div class="hero-head"><img id="hero-icon" class="hero-icon" alt="" hidden><div class="hero-text"><h1 id="title"></h1><p id="subtitle"></p></div></div></div><div id="pend-bar" hidden></div><div id="app"></div><div id="status" role="status"></div></div></main>
@@ -4022,6 +4023,44 @@ function cardsPage(){
 }
 let dashQtyVendor='',dashQtyMc='';
 let dashStatMonth='';
+function timePage(){
+ if(!workIsBuyer())return '';
+ const DAY=864e5,STUCK=3*DAY,now=Date.now();
+ const rows=(dashboardData?.work||[]).filter(r=>['offer','request'].includes(r.kind)&&!r.details?.cardOnly&&!['cancelled','rejected'].includes(r.status));
+ const dur=ms=>ms==null?'—':ms<36e5?Math.max(1,Math.round(ms/6e4))+' '+t('นาที','分钟','min'):ms<DAY?(ms/36e5).toFixed(1)+' '+t('ชม.','小时','h'):(ms/DAY).toFixed(1)+' '+t('วัน','天','d');
+ const stepDefs=r=>r.kind==='offer'
+  ?[['hp','HomePro revise','hp'],['vd','Vendor final','vd'],['ok',t('Approve ทั้ง 2 ฝ่าย','双方批准','Both approve'),'hp']]
+  :[['shop','Vendor revise 1','vd'],['hr','HomePro revise','hp'],['vd','Vendor final','vd'],['ok',t('Approve ทั้ง 2 ฝ่าย','双方批准','Both approve'),'hp']];
+ const mil=(r,k)=>{const ts=r.details?.ts||{};if(k==='ok')return ts.hpOk&&ts.vdOk?Math.max(ts.hpOk,ts.vdOk):null;return ts[k]??null};
+ const analyse=r=>{
+  const t0=+new Date(r.created)||null,steps=[];
+  let prev=t0;
+  for(const [k,label,who] of stepDefs(r)){const at=mil(r,k);steps.push({k,label,who,ms:at&&prev?Math.max(0,at-prev):null,at});if(at)prev=at}
+  const ordered=isOrdered(r),endAt=ordered?mil(r,'ok'):null;
+  const next=steps.find(s=>!s.at),lastAt=[...steps].reverse().find(s=>s.at)?.at||t0;
+  return {r,steps,ordered,total:ordered&&endAt&&t0?Math.max(0,endAt-t0):null,next,waitMs:!ordered&&lastAt?now-lastAt:null};
+ };
+ const all=rows.map(analyse),done=all.filter(x=>x.ordered),prog=all.filter(x=>!x.ordered);
+ const avg=a=>{const v=a.filter(x=>x!=null);return v.length?v.reduce((n,x)=>n+x,0)/v.length:null};
+ const stuck=prog.filter(x=>x.waitMs!=null&&x.waitMs>STUCK).sort((a,b)=>b.waitMs-a.waitMs);
+ const kpi=(l,v,hi)=>'<div class="dc-tile '+(hi?'hi':'')+'"><small>'+l+'</small><strong>'+v+'</strong></div>';
+ const card=(title,body)=>'<section class="card"><h2>'+title+'</h2>'+body+'</section>';
+ const flat=all.flatMap(x=>x.steps);
+ const stepNames=[...new Set(flat.map(s=>s.label))];
+ const stepAvg=stepNames.map(n=>{const a=flat.filter(s=>s.label===n&&s.ms!=null);return {n,ms:avg(a.map(s=>s.ms)),c:a.length}});
+ const mx=Math.max(1,...stepAvg.map(s=>s.ms||0));
+ const bars=stepAvg.length?stepAvg.map(s=>'<div class="st-bar"><span>'+esc(s.n)+' <small>('+s.c+')</small></span><div class="st-track"><i class="st-pr" style="width:'+((s.ms||0)/mx*100)+'%"></i></div><b>'+dur(s.ms)+'</b></div>').join(''):'<p class="muted">'+t('ยังไม่มีข้อมูล','暂无数据','No data yet')+'</p>';
+ const byV=new Map();all.forEach(x=>{const k=x.r.company||'—';(byV.get(k)||byV.set(k,[]).get(k)).push(x)});
+ const vlist=[...byV.entries()].map(([k,a])=>({k,total:avg(a.map(x=>x.total)),n:a.length,stuck:a.filter(x=>x.waitMs!=null&&x.waitMs>STUCK).length,wait:avg(a.filter(x=>!x.ordered).map(x=>x.waitMs))})).sort((a,b)=>(b.wait||0)-(a.wait||0));
+ const vrows=vlist.length?'<div class="tm-tbl"><div class="tm-h"><span>Vendor</span><span>'+t('รายการ','条目','Items')+'</span><span>'+t('เฉลี่ยจนยืนยัน','平均到确认','Avg to confirm')+'</span><span>'+t('ค้างเฉลี่ย','平均停留','Avg waiting')+'</span><span>'+t('ค้างนาน','滞留','Stuck')+'</span></div>'+vlist.map(v=>'<div class="tm-r"><span>'+esc(v.k)+'</span><span>'+v.n+'</span><span>'+dur(v.total)+'</span><span>'+dur(v.wait)+'</span><span>'+(v.stuck?'<b class="tm-red">'+v.stuck+'</b>':'0')+'</span></div>').join('')+'</div>':'';
+ const whoTxt=w=>w==='vd'?t('รอ Vendor','等供应商','Waiting Vendor'):t('รอ HomePro','等 HomePro','Waiting HomePro');
+ const stuckRows=stuck.length?'<div class="tm-tbl tm-s"><div class="tm-h"><span>ID</span><span>'+t('รุ่น','型号','Model')+'</span><span>'+t('ค้างที่','停在','Stuck at')+'</span><span>'+t('รอ','等待','Waiting')+'</span><span>'+t('นาน','时长','For')+'</span></div>'+stuck.slice(0,20).map(x=>'<div class="tm-r"><span>'+esc(x.r.reference_number||x.r.id)+'</span><span>'+esc(x.r.details?.name||x.r.details?.model||'—')+'<small> · '+esc(x.r.company||'')+'</small></span><span>'+esc(x.next?.label||t('ยืนยัน','确认','Approve'))+'</span><span>'+whoTxt(x.next?.who)+'</span><span><b class="tm-red">'+dur(x.waitMs)+'</b></span></div>').join('')+'</div>':'<p class="muted">'+t('ไม่มีรายการค้างเกิน 3 วัน','没有超过 3 天的停滞条目','Nothing stuck for more than 3 days')+'</p>';
+ const note='<p class="muted tm-note">'+t('เวลาของแต่ละขั้นเริ่มบันทึกตั้งแต่ระบบนี้เริ่มเก็บ — รายการเก่าที่ไม่มีเวลาขั้นกลางจะแสดง "—" · "ค้าง" นับจากขั้นล่าสุดที่บันทึกไว้จนถึงตอนนี้ (เกิน 3 วัน = ค้างนาน)','各步骤耗时自系统开始记录后统计，没有中间时间的旧条目显示 "—" · “停留”为最近记录步骤到现在（超过 3 天算滞留）','Step times are recorded from when the system started tracking; older rows without mid-step times show "—" · "Waiting" counts from the last recorded step until now (over 3 days = stuck)')+'</p>';
+ return '<section class="card"><div class="dc-tiles">'+kpi(t('ยืนยันสั่งแล้ว','已确认','Confirmed'),fmt(done.length))+kpi(t('เฉลี่ยจนยืนยัน','平均到确认','Avg to confirm'),dur(avg(done.map(x=>x.total))),true)+kpi(t('อยู่ระหว่างดำเนินการ','处理中','In progress'),fmt(prog.length))+kpi(t('ค้างนาน > 3 วัน','滞留 > 3 天','Stuck > 3 days'),fmt(stuck.length))+'</div>'+note+'</section>'+
+  card(t('เวลาเฉลี่ยแต่ละขั้นตอน','各步骤平均耗时','Average time per step'),bars)+
+  card(t('รายการที่ค้างนาน','滞留条目','Stuck items'),stuckRows)+
+  card(t('แยกตาม Vendor','按供应商','By vendor'),vrows||'<p class="muted">—</p>');
+}
 function statsPage(){
  if(!workIsBuyer())return '';
  const allW=dashboardData?.work||[];
@@ -4089,7 +4128,7 @@ function qtyPage(){
 }
 function dashTabs(){
  const tile=(id,img,label,badge)=>'<button role="tab" data-dash-tab="'+id+'" class="dtile '+(dashTab===id?'active':'')+'"><img src="'+img+'" alt="" width="64" height="64"><span>'+label+'</span>'+(badge!=null?'<b class="nbadge">'+badge+'</b>':'')+'</button>';
- return '<div class="dash-tabs dtiles d3" role="tablist">'+tile('overview',navImg.dashboard,t('ภาพรวม','概览','Overview'))+(workIsBuyer()?tile('wish',navImg.wishlist,'Wishlist'):'')+(workIsBuyer()?tile('stats','/login-assets/i3-save.webp?v=5',t('สรุปการสั่ง','订购汇总','Order stats')):'')+(workIsBuyer()?'':tile('qty','/login-assets/i3-upload.webp?v=5',t('สรุปสินค้าและจำนวน','商品与数量汇总','Products & qty')))+(workIsBuyer()?tile('summary','/login-assets/act-open-photo.webp?v=5',t('สินค้ายืนยันสั่ง','已确认订购商品','Confirmed'),sumRows().length):'')+tile('sample','/login-assets/act-progress.webp?v=5',t('ขอตัวอย่าง','索取样品','Samples'),sampleRows().length)+tile('cards','/login-assets/act-open-card.webp?v=5',t('นามบัตร','名片','Business cards'),cardGroups().length)+tile('kl','/login-assets/icon-offers.webp?v=5',t('สั่งจากมาเลเซีย','马来西亚订单','Malaysia orders'),(klData?.rounds?.length)||null)+'</div>';
+ return '<div class="dash-tabs dtiles d3" role="tablist">'+tile('overview',navImg.dashboard,t('ภาพรวม','概览','Overview'))+(workIsBuyer()?tile('wish',navImg.wishlist,'Wishlist'):'')+(workIsBuyer()?tile('stats','/login-assets/i3-save.webp?v=5',t('สรุปการสั่ง','订购汇总','Order stats')):'')+(workIsBuyer()?tile('time','/login-assets/act-progress.webp?v=5',t('เวลาทำงาน','处理时长','Work time')):'')+(workIsBuyer()?'':tile('qty','/login-assets/i3-upload.webp?v=5',t('สรุปสินค้าและจำนวน','商品与数量汇总','Products & qty')))+(workIsBuyer()?tile('summary','/login-assets/act-open-photo.webp?v=5',t('สินค้ายืนยันสั่ง','已确认订购商品','Confirmed'),sumRows().length):'')+tile('sample','/login-assets/act-progress.webp?v=5',t('ขอตัวอย่าง','索取样品','Samples'),sampleRows().length)+tile('cards','/login-assets/act-open-card.webp?v=5',t('นามบัตร','名片','Business cards'),cardGroups().length)+tile('kl','/login-assets/icon-offers.webp?v=5',t('สั่งจากมาเลเซีย','马来西亚订单','Malaysia orders'),(klData?.rounds?.length)||null)+'</div>';
 }
 const sumPhoto=r=>(r.has_photo||r.has_quote_photo)?'/api/work/photo?id='+encodeURIComponent(r.id)+(r.has_photo?'':'&type=quote'):'';
 function sumRows(){
@@ -4255,6 +4294,7 @@ function dashboardPage(){
  if(dashTab==='kl'&&!isOfflineBuild)return dashTabs()+klPage();
  if(dashTab==='wish'&&!isOfflineBuild&&workIsBuyer())return dashTabs()+wishDashPage();
  if(dashTab==='stats'&&!isOfflineBuild&&workIsBuyer())return dashTabs()+statsPage();
+ if(dashTab==='time'&&!isOfflineBuild&&workIsBuyer())return dashTabs()+timePage();
  if(dashTab==='qty'&&!isOfflineBuild&&!workIsBuyer())return dashTabs()+qtyPage();
  if(!workIsBuyer())return dashTabs()+(dashTab==='cards'?cardsPage():dashTab==='sample'?samplePage():vendorOverview());
  if(dashTab==='cards'&&!isOfflineBuild)return dashTabs()+cardsPage();

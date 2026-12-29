@@ -167,6 +167,12 @@ async function workflowAPI({request,url,db,member,userId,json,owner=false,trip})
   if(details.updBy&&['sale','market','landed','hpCny','hpQty','hpSale','vdCny','vdQty','vdSale','v1Cny','v1Qty','v1Sale','hrCny','hrQty','hrSale','cny','qty'].some(k=>k in data))details.updRole=buyer?'hp':'vd';
   if(data.vdApproved===true&&!((+details.vdCny>0||(row.kind==='request'&&+details.quote?.cny>0))&&(+details.vdQty>0||(row.kind==='request'&&+details.quote?.qty>0))))return json({error:'final_missing'},400);
   if(data.hpApproved===true&&!(+details.vdSale>0||(row.kind==='request'&&+details.sale>0)))return json({error:'sale_missing'},400);
+  {const ts=details.ts&&typeof details.ts==='object'&&!Array.isArray(details.ts)?details.ts:{};
+   for(const [n,ks] of [['shop',['v1Cny','v1Qty']],['hp',['hpCny','hpQty','hpSale']],['hr',['hrCny','hrQty','hrSale']],['vd',['vdCny','vdQty','vdSale']],['hpOk',['hpApproved']],['vdOk',['vdApproved']]]){
+    if(!ts[n]&&ks.some(k=>k in data&&(details[k]===true||+details[k]>0)))ts[n]=now;
+    if((n==='hpOk'||n==='vdOk')&&data[ks[0]]===null)delete ts[n];
+   }
+   details.ts=ts}
   details.editedBy=who||undefined;details.editedRole=member.role;details.editedAt=now;
   await db.prepare('UPDATE sourcing_work SET details=?,touched=? WHERE id=?').bind(JSON.stringify(details),now,row.id).run();
   return json({ok:true});
