@@ -1261,6 +1261,7 @@ html .account-wrap.wide-set{max-width:min(1500px,97vw)!important}
 @media(min-width:600px){.wk-comp .wk-grid2{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .wk-comp .wk-f,.wk-comp .wk-gp{padding:10px}.wk-comp .wk-gp b{font-size:1.25rem}
 .tm-tbl{display:grid;gap:6px;overflow-x:auto}.tm-h,.tm-r{display:grid;grid-template-columns:minmax(120px,2fr) repeat(4,minmax(70px,1fr));gap:8px;align-items:center;font-size:.88rem;padding:8px 10px;border-radius:12px}.tm-h{background:#2447d6;color:#fff;font-weight:800}.tm-r{background:#f4f7ff}.tm-r span,.tm-h span{min-width:0;overflow-wrap:anywhere}.tm-s .tm-h,.tm-s .tm-r{grid-template-columns:minmax(90px,1fr) minmax(120px,2fr) minmax(90px,1.2fr) minmax(80px,1fr) minmax(60px,.8fr)}.tm-red{color:#c0392b}.tm-note{margin-top:10px;font-size:.8rem}
+.ord-all{display:inline-flex;gap:8px;align-items:center;font-weight:700}
 </style>
 <header><strong class="brand" aria-label="BKK CHINA LINK"><img class="brand-logo" alt="BKK CHINA LINK" src="/login-assets/wordmark.webp?v=3"></strong><nav id="nav"></nav><button id="account-menu" class="account-top" hidden></button><select id="lang" aria-label="Language / ภาษา / 语言"><option value="th" lang="th">ไทย</option><option value="en" lang="en">English</option><option value="zh" lang="zh-Hans">中文</option></select></header>
 <main><div class="account-wrap"><section class="card account" id="account" aria-live="polite">กำลังตรวจสอบบัญชี… / Checking your account… / 正在检查账户…</section></div><div id="workspace" hidden><div class="hero"><div class="hero-head"><img id="hero-icon" class="hero-icon" alt="" hidden><div class="hero-text"><h1 id="title"></h1><p id="subtitle"></p></div></div></div><div id="pend-bar" hidden></div><div id="app"></div><div id="status" role="status"></div></div></main>
@@ -3138,7 +3139,7 @@ function workflowItemList(rows,now,opts={}){
    '<div class="work-model-details">'+(isField?'<article class="card"><div class="sale-mkt"><label>'+t('ราคาขาย ฿','售价 ฿','Sale ฿')+' '+saleBox('')+'</label><label>'+t('ราคาตลาด ฿','市场价 ฿','Market price ฿')+' '+mktBox()+'</label></div><p>Landed '+landedBox()+' · GP '+(cost.gp!=null?fmt(cost.gp)+'%':'<span class="auto-ph">'+t('คำนวณอัตโนมัติ','自动计算','Auto-calculated')+'</span>')+' · '+t('จำนวน','数量','Qty')+' '+fmt(+d.qty||null)+'</p></article>'+revBlock(row):isReq?compBlock(row)+revBlock(row)+'<article class="card">'+actionsRow(row)+'</article>':'')+(!workIsBuyer()&&['field','offer','request'].includes(pg)?revBlock(row)+'<article class="card">'+actionsRow(row)+'</article>':'')+(isReq||row.kind==='request'||row.kind==='offer'?'':workDetail(row,now))+'</div></details></div>';
  }).join('');
  const available=pageRows.filter(canSel);
- return (opts.as&&!opts.sel?'':opts.sel?tabBatchBar(rows)+workCompareCard(rows):workBatchForm(rows)+workCompareCard(rows))+'<div class="work-list work-list-selectable'+'"><div class="work-list-entry work-list-header">'+
+ return (opts.nobar||opts.as&&!opts.sel?'':opts.sel?tabBatchBar(rows)+workCompareCard(rows):workBatchForm(rows)+workCompareCard(rows))+'<div class="work-list work-list-selectable'+'"><div class="work-list-entry work-list-header">'+
   (!opts.ck&&selectable&&available.length?'<input class="work-select" type="checkbox" data-work-select-all aria-label="'+t('เลือกทุกรายการที่ทำได้ในหน้านี้','选择当前页可操作的全部记录','Select all actionable rows on this page')+'" '+(available.length&&available.every(r=>selectedWork.has(r.id))?'checked ':'')+(!available.length||workBatchBusy?'disabled':'')+'>':'')+
   (opts.ck?'<span></span>':'')+'<div class="work-list-line work-list-head" aria-hidden="true">'+(headers.map(h=>'<span>'+h+'</span>').join(''))+'<span></span></div></div>'+list+'</div>'+pager;
 }
@@ -3186,11 +3187,15 @@ async function fetchOrdered(){
  }catch{ordError=t('โหลดรายการไม่ได้ กรุณารีเฟรช','无法加载，请刷新','Could not load items. Refresh to try again.')}
  finally{ordBusy=false;if(page==='field')render()}
 }
+function ordBar(rows){
+ const ids=rows.filter(r=>selectedWork.has(r.id)).length;
+ return '<div class="work-batch"><div class="buttons batch-row"><label class="ord-all"><input class="work-select" type="checkbox" data-ord-all '+(ids&&ids===rows.length?'checked ':'')+(workBatchBusy?'disabled':'')+'> '+t('เลือกทั้งหมด','全选','Select all')+'</label><strong>'+t('เลือก '+ids+' รายการ','已选择 '+ids+' 项',ids+' selected')+'</strong><button type="button" class="imgbtn" data-work-delete aria-label="'+t('ลบที่เลือก','删除所选','Delete selected')+'" '+(!ids||workBatchBusy?'disabled':'')+'><img src="/login-assets/btn-delete.webp?v=1" alt=""></button></div></div>';
+}
 function orderedPage(){
  if(ordBusy)return '<section class="card"><p>'+t('กำลังโหลด…','加载中…','Loading…')+'</p></section>';
  if(ordError)return '<section class="card"><p>'+esc(ordError)+'</p></section>';
  const rows=ordRows.filter(r=>!workCompanyFilter||r.company_id===workCompanyFilter);
- return '<section class="card"><b>'+rows.length+' '+t('รายการที่ยืนยันการสั่งแล้ว','项已确认订购','confirmed orders')+'</b></section>'+(rows.length?workflowItemList(rows,Date.now(),{ck:()=>'<span></span>'}):'<section class="card"><p class="muted">'+t('ยังไม่มีรายการที่ยืนยันการสั่ง — รายการจะมาอยู่ที่นี่เมื่อ HomePro และ Vendor กด Approve ครบทั้งสองฝั่ง','暂无已确认订购的项目 — 双方都 Approve 后会出现在这里','No confirmed orders yet — items appear here once HomePro and the vendor have both approved.')+'</p></section>');
+ return '<section class="card"><b>'+rows.length+' '+t('รายการที่ยืนยันการสั่งแล้ว','项已确认订购','confirmed orders')+'</b></section>'+(rows.length?ordBar(rows)+workflowItemList(rows,Date.now(),{nobar:true,ck:r=>'<input class="work-select" type="checkbox" data-work-select="'+esc(r.id)+'" aria-label="'+esc(r.reference_number??r.id)+'" '+(selectedWork.has(r.id)?'checked ':'')+(workBatchBusy?'disabled':'')+'>'}):'<section class="card"><p class="muted">'+t('ยังไม่มีรายการที่ยืนยันการสั่ง — รายการจะมาอยู่ที่นี่เมื่อ HomePro และ Vendor กด Approve ครบทั้งสองฝั่ง','暂无已确认订购的项目 — 双方都 Approve 后会出现在这里','No confirmed orders yet — items appear here once HomePro and the vendor have both approved.')+'</p></section>');
 }
 function workflowPage(){
  if(page==='field')return orderedPage();
@@ -3388,14 +3393,14 @@ document.addEventListener('click',async event=>{
  }
  if(!Object.hasOwn(workMenus,page))return;
  if(button.hasAttribute('data-work-delete')){
-  const picked=(page==='field'&&workIsBuyer()?fieldCurRows():workIsBuyer()?visibleWorkRows():workCompanyRows()).filter(r=>selectedWork.has(r.id)&&(workIsBuyer()||vOwn(r)));
+  const picked=(page==='field'&&workIsBuyer()?ordRows:workIsBuyer()?visibleWorkRows():workCompanyRows()).filter(r=>selectedWork.has(r.id)&&(workIsBuyer()||vOwn(r)));
   if(!picked.length||workDemo)return;
   if(!confirm(t('ลบ '+picked.length+' รายการที่เลือก? ลบแล้วกู้คืนไม่ได้','删除所选 '+picked.length+' 项？删除后无法恢复','Delete '+picked.length+' selected items? This cannot be undone.')))return;
   workBatchBusy=true;render();
   let removed=0,failed=0;
   try{
    for(const row of picked){try{await postWork('/action',{id:row.id,action:'delete'});removed++}catch{failed++}}
-  }finally{workBatchBusy=false;selectedWork.clear();exportSel.clear();comparing=false;await fetchWork('field');
+  }finally{workBatchBusy=false;selectedWork.clear();exportSel.clear();comparing=false;if(page==='field'&&workIsBuyer())await fetchOrdered();else await fetchWork('field');
    message(t('ลบแล้ว '+removed+' รายการ'+(failed?' · ลบไม่ได้ '+failed+' (มีงานที่มอบหมายให้ Vendor ผูกอยู่)':''),'已删除 '+removed+' 项'+(failed?'，失败 '+failed+' 项':''),'Deleted '+removed+' items'+(failed?' · '+failed+' could not be deleted':'')))}
   return;
  }
@@ -3602,7 +3607,7 @@ document.addEventListener('change',event=>{
   render();return}
  const box=event.target;
  if(!Object.hasOwn(workMenus,page)||!['homepro','vendor'].includes(accountState?.member?.role)||workBatchBusy)return;
- if(box.hasAttribute('data-work-select-all')){
+ if(box.hasAttribute('data-ord-all')){ordRows.filter(r=>!workCompanyFilter||r.company_id===workCompanyFilter).forEach(r=>box.checked?selectedWork.add(r.id):selectedWork.delete(r.id))}else if(box.hasAttribute('data-work-select-all')){
   for(const row of (page==='field'&&workIsBuyer()?fieldCurRows().filter(r=>fieldSrc!=='field'||canSelectWork(r)):(workIsBuyer()?visibleWorkRows():workCompanyRows()).filter(canSelectWork))){
    if(box.checked)selectedWork.add(row.id);else selectedWork.delete(row.id);
   }
